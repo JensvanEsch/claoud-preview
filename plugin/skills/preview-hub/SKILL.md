@@ -10,7 +10,7 @@ The user reads this page, not the chat, to see what is going on. Two things belo
 - Page: https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW
 - Slug: `6a6b7fa2-c523-4ef7-a8f5-6e5e90c57ed5`
 
-Never publish a new page for a result, and never republish this one. Only its data changes. The one exception is an `app` result: it gets one private artifact of its own, and later versions republish that same artifact, see "Interactive apps" below. (The hub's source is in the user's `claoud-preview` repository; change the design there, and only when asked.)
+Never publish a new page for a result, and never republish this one. Only its data changes. The one exception is an `app` result: it gets one private artifact of its own, and later versions republish that same artifact, see "Interactive apps" below. (The hub's source and this skill are in the user's `claoud-preview` repository on GitHub. Change them there, and only when asked. A change to the skill reaches every project from `main`, once `version` in `plugin/.claude-plugin/plugin.json` is raised.)
 
 ## Tools
 
