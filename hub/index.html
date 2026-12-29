@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preview hub</title>
+<meta name="claude:search" content="A private results page for coding projects. It shows what Claude is working on now in each project, with the pictures, plots, schematics, feature output and 3D models each task produced. Open any result full screen, zoom, swipe to the next one or rotate a model. Also known as a results viewer, project dashboard or gallery.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef3f5);--soft:light-dark(#4b565c,#a9b8bf);
+  --panel:light-dark(#e3ecf0,#1b2a32);--rule:light-dark(#c3d0d6,#33454f);
+  --red:#e3120b;--redtext:light-dark(#c40f09,#ff7a70);--slate:light-dark(#22586f,#8fc3da);
+  --serif:'Source Serif 4',Georgia,serif;--sans:Inter,system-ui,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow-x:clip}
+h1,h2,p,ol,figure{margin:0;padding:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left))}
+
+/* Header and project filter */
+header .wrap{display:flex;align-items:center;gap:12px;min-height:52px}
+h1{font:600 21px/1 var(--serif);flex:1}
+nav{border-block:1px solid var(--rule)}
+nav .wrap{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;text-decoration:none;color:var(--soft);font-weight:500;font-size:15px;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--red)}
+
+/* One task */
+.story{border-bottom:1px solid var(--rule);padding-block:24px}
+.story>.wrap{display:grid;gap:16px}
+.lead{background:var(--panel);border:0;padding-block:0 28px}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:14px;color:var(--soft)}
+.meta b{color:var(--ink);font-weight:600}
+.lead .meta b{background:var(--red);color:#fff;padding:9px 12px 7px}
+.state{display:inline-flex;align-items:center;gap:7px;font-weight:500}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--red);animation:beat 1.6s ease-in-out infinite}
+.needs{color:var(--redtext)}
+@keyframes beat{50%{opacity:.25}}
+h2{font:600 23px/1.15 var(--serif);text-wrap:balance;overflow-wrap:break-word;margin-top:8px}
+.lead h2{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin-top:16px}
+.now{margin-top:8px;max-width:62ch;overflow-wrap:break-word}
+.lead .now{font-size:17px;margin-top:12px}
+.steps{list-style:none;margin-top:16px;display:grid;gap:6px;font-size:15px}
+.steps li{display:grid;grid-template-columns:20px 1fr;gap:8px;color:var(--soft)}
+.steps li.at{color:var(--ink);font-weight:600}
+.steps svg{width:16px;height:16px;margin-top:3px}
+.session{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;color:var(--slate);font-weight:500;font-size:15px;text-underline-offset:3px}
+
+/* Pictures */
+.pic{display:grid;place-items:center;overflow:hidden;background:var(--panel);aspect-ratio:4/3;position:relative}
+.lead .pic{background:var(--bg)}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pic.paper{background:#fff}.pic.paper img{padding:4%}
+.pic pre{margin:0;padding:12px 14px;font:13px/1.45 var(--mono);width:100%;height:100%;overflow:hidden;text-align:left;color:var(--ink);-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
+.pic small{font-size:14px;color:var(--soft);padding:12px;text-align:center}
+.shot{text-decoration:none;display:block}
+.shot strong{display:block;font-weight:500;font-size:15px;line-height:1.35;margin-top:8px;overflow-wrap:break-word}
+.shot span.kind{font-size:14px;color:var(--soft)}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:min(64vw,250px);gap:14px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;margin-inline:-16px;padding:2px 16px 6px}
+.strip .shot{scroll-snap-align:center}
+.hero .pic{aspect-ratio:4/3;max-height:62vh;width:100%}
+@media(min-width:860px){
+  .lead>.wrap{grid-template-columns:5fr 7fr;column-gap:36px}
+  .lead .strip{grid-column:1/-1}
+  .hero .pic{aspect-ratio:16/11}
+  .story:not(.lead)>.wrap{grid-template-columns:4fr 8fr;column-gap:36px}
+}
+.solo>.wrap{grid-template-columns:minmax(0,1fr)!important}
+.note{padding-block:56px}.note p{max-width:56ch}
+.note h2{font-size:32px;margin-bottom:10px}
+.more{display:block;margin:24px auto;min-height:44px;padding:0 20px;font:500 16px var(--sans);color:var(--ink);background:none;border:1px solid var(--ink);cursor:pointer}
+footer{color:var(--soft);font-size:14px;padding-block:22px 40px}
+
+/* Full-screen viewer: dark in both themes, so the picture leads */
+html:has(dialog[open]){overflow:hidden}
+dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#10191e;color:#eef3f5;color-scheme:dark}
+dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+dialog :focus-visible{outline-color:#8fc3da}
+.bar{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 16px}
+.bar p{flex:1;font-size:15px;color:#a9b8bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dialog button{min-width:44px;height:44px;padding:0 12px;border:0;background:none;color:inherit;font:500 15px var(--sans);cursor:pointer}
+dialog button:hover{background:#1b2a32}
+dialog button:disabled{opacity:.3;cursor:default;background:none}
+dialog button svg{width:22px;height:22px;display:block;margin:auto}
+.track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+.slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;overflow:auto;position:relative}
+.slide img{flex:none;margin:auto;max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+.slide.paper img{background:#fff;width:min(100%,1100px);height:auto;padding:16px}
+.slide.zoomed{overscroll-behavior:contain}
+.slide.zoomed img{max-width:none;max-height:none;cursor:zoom-out}
+.slide pre{margin:0;padding:16px;font:14px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;width:100%;max-width:1100px;margin-inline:auto}
+.slide canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.slide .wait{margin:auto;color:#a9b8bf;padding:16px;text-align:center}
+.cap{padding:10px 16px max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start}
+.cap strong{font:600 20px/1.2 var(--serif)}
+.cap p{color:#c6d2d7;font-size:15px;max-width:75ch;max-height:22vh;overflow:auto}
+.cap .step{display:flex;grid-row:1/3;grid-column:2}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Preview hub</h1><claude-share></claude-share></div></header>
+<nav aria-label="Projects" hidden><div class="wrap" id="projects"></div></nav>
+<main id="main"><div class="wrap note"><p>Loading your projects.</p></div></main>
+<button class="more" id="older" hidden>Show older tasks</button>
+<footer class="wrap" id="foot"></footer>
+
+<dialog id="view" aria-label="Result">
+  <div class="bar"><p id="where"></p>
+    <button id="reset" hidden>Reset view</button>
+    <button id="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div class="track" id="track"></div>
+  <div class="cap"><strong id="title"></strong><p id="caption"></p>
+    <div class="step">
+      <button id="prev" aria-label="Previous result"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="next" aria-label="Next result"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+</dialog>
+
+<script>
+{
+/* Data written by Claude sessions through the preview-hub skill (see plugin/skills/preview-hub/SKILL.md):
+   projects/{slug} {name}
+   tasks/{id}      {project,title,state:'working'|'needs-you'|'done',now,steps:[{text,done}],sessionUrl,startedAt,updatedAt}
+   results/{id}    {project,task,kind:'image'|'schematic'|'model'|'output',title,caption,asset,text,createdAt} */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const blob=id=>'/_blob/'+encodeURIComponent(id);
+const KINDS={image:'Image',schematic:'Schematic',model:'3D model',output:'Output'};
+const QUIET=45*60e3;                       // a "working" task silent for this long is no longer shown as live
+const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.147.0/';
+let projects=new Map(),tasks=[],results=[],got={tasks:false,results:false},stale=false,shown=12;
+const cards=new Map();
+
+/* ---------- deriving the view ---------- */
+const ago=t=>{const m=Math.round((Date.now()-t)/60e3);
+  if(m<1)return'just now';if(m<60)return m+' min ago';
+  const h=Math.round(m/60);if(h<24)return h+' h ago';
+  const d=Math.round(h/24);if(d<7)return d===1?'yesterday':d+' days ago';
+  return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})};
+const projectName=s=>projects.get(s)?.name||s||'Other';
+const live=t=>t.state==='working'&&Date.now()-t.updatedAt<QUIET;
+const of=t=>results.filter(r=>r.task===t.id);
+function allTasks(){
+  const ids=new Set(tasks.map(t=>t.id));
+  const loose=results.filter(r=>!ids.has(r.task)).map(r=>({id:r.task||'loose-'+r.id,project:r.project,title:r.title,now:'',state:'done',updatedAt:r.createdAt}));
+  const seen=new Set(),list=[...tasks,...loose].filter(t=>!seen.has(t.id)&&seen.add(t.id));
+  const rank=t=>live(t)||t.state==='needs-you'?1:0;
+  return list.sort((a,b)=>rank(b)-rank(a)||b.updatedAt-a.updatedAt)}
+const filter=()=>location.hash.startsWith('#p-')?location.hash.slice(3):null;
+
+/* ---------- main page ---------- */
+function pic(r){
+  if(r.kind==='output')return`<span class="pic"><pre>${esc(String(r.text||'').slice(0,900))}</pre></span>`;
+  if(r.kind==='model')return`<span class="pic" data-mesh="${esc(r.asset)}"><small>Loading 3D model</small></span>`;
+  return`<span class="pic${r.kind==='schematic'?' paper':''}"><img src="${esc(blob(r.asset))}" alt="${esc(r.title)}" loading="lazy" decoding="async"></span>`}
+const shot=(r,hero)=>`<a class="shot${hero?' hero':''}" href="#r-${esc(r.id)}">${pic(r)}<strong>${esc(r.title)}</strong><span class="kind">${KINDS[r.kind]||'Result'}</span></a>`;
+const TICK='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-label="Done"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
+const RING='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-label="To do"><circle cx="8" cy="8" r="5"/></svg>';
+function story(t,lead){
+  const rs=of(t),at=(t.steps||[]).findIndex(s=>!s.done);
+  const state=live(t)?'<span class="state"><i class="dot"></i>Working now</span>'
+    :t.state==='needs-you'?'<span class="state needs">Waiting for you</span>'
+    :t.state==='working'?'<span class="state">No recent update</span>':'<span class="state">Done</span>';
+  const steps=t.state!=='done'&&t.steps?.length?`<ol class="steps">${t.steps.map((s,i)=>`<li class="${i===at?'at':''}">${s.done?TICK:RING}<span>${esc(s.text)}</span></li>`).join('')}</ol>`:'';
+  const link=/^https:\/\/claude\.ai\//.test(t.sessionUrl||'')?`<a class="session" href="${esc(t.sessionUrl)}">Open the session</a>`:'';
+  const rest=lead?rs.slice(1):rs;
+  return`<article class="story${lead?' lead':''}${rs.length?'':' solo'}"><div class="wrap"><div>
+    <p class="meta"><b>${esc(projectName(t.project))}</b>${state}<time data-t="${+t.updatedAt||0}"></time></p>
+    <h2>${esc(t.title)}</h2>${t.now?`<p class="now">${esc(t.now)}</p>`:''}${steps}${link}</div>
+    ${lead&&rs[0]?shot(rs[0],true):''}${rest.length?`<div class="strip">${rest.map(r=>shot(r)).join('')}</div>`:''}</div></article>`}
+function note(title,text){const d=document.createElement('div');d.className='wrap note';
+  const h=document.createElement('h2'),p=document.createElement('p');h.textContent=title;p.textContent=text;d.append(h,p);$('main').replaceChildren(d)}
+function ticks(){for(const e of document.querySelectorAll('time[data-t]'))e.textContent=ago(+e.dataset.t)}
+function render(){
+  if(!got.tasks||!got.results)return;
+  const all=allTasks(),f=filter(),list=all.filter(t=>!f||t.project===f);
+  const slugs=[...new Set(all.map(t=>t.project))];
+  $('projects').parentElement.hidden=slugs.length<2&&!f;
+  $('projects').innerHTML=[`<a href="#all"${f?'':' aria-current="true"'}>All projects</a>`,
+    ...slugs.map(s=>`<a href="#p-${esc(s)}"${f===s?' aria-current="true"':''}>${all.some(t=>t.project===s&&live(t))?'<i class="dot"></i>':''}${esc(projectName(s))}</a>`)].join('');
+  $('older').hidden=list.length<=shown;
+  if(!list.length)return note('Nothing here yet',f?'This project has no tasks on the hub.':'When Claude starts work in one of your projects, the task and its results appear here by themselves.');
+  const nodes=list.slice(0,shown).map((t,i)=>{
+    const html=story(t,i===0);let c=cards.get(t.id);
+    if(!c||c.html!==html){
+      const box=document.createElement('template');box.innerHTML=html;
+      const node=box.content.firstElementChild,old=c?.node.querySelector('.strip')?.scrollLeft;
+      c={html,node,left:old||0};cards.set(t.id,c);
+      node.querySelectorAll('[data-mesh]').forEach(e=>thumbs.observe(e));
+      node.querySelectorAll('.pic img').forEach(e=>e.addEventListener('error',()=>{const s=document.createElement('small');s.textContent='This file is no longer available';e.replaceWith(s)}))}
+    else c.left=c.node.querySelector('.strip')?.scrollLeft||0;
+    return c});
+  const main=$('main');
+  if(main.children.length!==nodes.length||nodes.some((c,i)=>main.children[i]!==c.node)){
+    main.replaceChildren(...nodes.map(c=>c.node));
+    for(const c of nodes)if(c.left)c.node.querySelector('.strip').scrollLeft=c.left}
+  ticks()}
+
+/* ---------- 3D models ---------- */
+let three;
+const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error('The 3D viewer could not load'));document.head.append(s)});
+const loadThree=()=>three??=script(THREE_URL+'build/three.min.js').then(()=>script(THREE_URL+'examples/js/controls/OrbitControls.js')).catch(e=>{three=null;throw e});
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+const meshes=new Map();
+function mesh(id){
+  if(!meshes.has(id))meshes.set(id,(async()=>{
+    const [res]=await Promise.all([fetch(blob(id)),loadThree()]);
+    if(!res.ok)throw Error('This model is no longer available');
+    const m=await res.json();if(m.format!=='preview-mesh/1')throw Error('This file is not a preview-hub model');
+    const tint=['#9dbccb','#e2836a','#d0b865','#86b096','#ab98c2'],parts=m.parts.map((p,i)=>{
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bytes(p.v)),3));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(bytes(p.i)),1));
+      return{g,color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:tint[i%tint.length],
+        e:m.triangles<8e4?new THREE.EdgesGeometry(g,28):null}});
+    return{...m,parts}})().catch(e=>{meshes.delete(id);throw e}));
+  return meshes.get(id)}
+function scene(m){
+  const s=new THREE.Scene(),g=new THREE.Group();
+  for(const p of m.parts){
+    g.add(new THREE.Mesh(p.g,new THREE.MeshStandardMaterial({color:p.color,flatShading:true,roughness:.65,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
+    if(p.e)g.add(new THREE.LineSegments(p.e,new THREE.LineBasicMaterial({color:'#10191e',transparent:true,opacity:.55})))}
+  if(m.up==='y')g.rotation.x=Math.PI/2;                 // the scene is Z-up, like CAD
+  s.add(g);const ball=new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere());
+  g.position.sub(ball.center);
+  const cam=new THREE.PerspectiveCamera(32,1,ball.radius/50,ball.radius*40);cam.up.set(0,0,1);
+  const key=new THREE.DirectionalLight('#fff',.95);key.position.set(-.6,.9,1);cam.add(key);
+  s.add(cam,new THREE.HemisphereLight('#fff','#6b7f89',.75));
+  const frame=a=>{cam.aspect=a;const half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.min(1,a));
+    cam.position.set(1,-1.5,.95).setLength(ball.radius/Math.sin(half)*1.02);cam.lookAt(0,0,0);cam.updateProjectionMatrix()};
+  return{s,cam,frame}}
+let still;
+async function thumb(el){
+  try{const id=el.dataset.mesh,m=await mesh(id);
+    m.thumb??=(async()=>{still??=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+      still.setSize(960,720,false);const v=scene(m);v.frame(4/3);still.render(v.s,v.cam);
+      return still.domElement.toDataURL('image/png')})();
+    const i=new Image();i.src=await m.thumb;i.alt='';el.replaceChildren(i)}
+  catch(e){const s=document.createElement('small');s.textContent=e.message||'This model could not be shown';el.replaceChildren(s)}}
+const thumbs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){thumbs.unobserve(e.target);thumb(e.target)}},{rootMargin:'300px'});
+
+/* The one interactive 3D stage, moved to whichever slide is open */
+let stage;
+function stopStage(){if(!stage)return;stage.off=true;stage.ctl.dispose();stage.size.disconnect();stage.gl.dispose();stage.gl.forceContextLoss();stage.gl.domElement.remove();stage=null;$('reset').hidden=true}
+async function startStage(slide,r){
+  const m=await mesh(r.asset);if(slides[at]!==r||!$('view').open)return;
+  stopStage();slide.replaceChildren();
+  const gl=new THREE.WebGLRenderer({antialias:true,alpha:true});gl.setPixelRatio(Math.min(devicePixelRatio,2));slide.append(gl.domElement);
+  const v=scene(m),ctl=new THREE.OrbitControls(v.cam,gl.domElement);ctl.enableDamping=true;ctl.dampingFactor=.12;
+  const me=stage={gl,ctl,off:false};
+  const fit=()=>{const w=slide.clientWidth,h=slide.clientHeight;if(!w||!h)return;gl.setSize(w,h,false);
+    if(!me.framed){v.frame(w/h);me.framed=true}else{v.cam.aspect=w/h;v.cam.updateProjectionMatrix()}};
+  me.reset=()=>{v.frame(slide.clientWidth/slide.clientHeight);ctl.target.set(0,0,0);ctl.update()};
+  me.size=new ResizeObserver(fit);me.size.observe(slide);fit();
+  const loop=()=>{if(me.off)return;ctl.update();gl.render(v.s,v.cam);requestAnimationFrame(loop)};loop();
+  $('reset').hidden=false;
+  if(m.size)caption(r,m.size.map(n=>+n.toPrecision(4)).join(' × ')+' '+(m.unit||'units'))}
+
+/* ---------- full-screen viewer ---------- */
+let slides=[],at=-1,back='#all';
+const track=$('track');
+function caption(r,extra){$('caption').textContent=[r.caption,extra].filter(Boolean).join(' ')}
+function slideHTML(r){
+  if(r.kind==='output')return`<div class="slide" tabindex="0"><pre>${esc(r.text)}</pre></div>`;
+  if(r.kind==='model')return'<div class="slide"><p class="wait">Loading 3D model</p></div>';
+  return`<div class="slide${r.kind==='schematic'?' paper':''}"><img src="${esc(blob(r.asset))}" alt="${esc(r.caption||r.title)}" loading="lazy"></div>`}
+function show(i){
+  if(i===at||!slides[i])return;
+  unzoom(track.children[at]);at=i;const r=slides[i];
+  $('title').textContent=r.title||'';caption(r);
+  $('where').textContent=`${projectName(r.project)}, ${i+1} of ${slides.length}`;
+  $('prev').disabled=i===0;$('next').disabled=i===slides.length-1;
+  try{history.replaceState(null,'','#r-'+r.id)}catch{}
+  stopStage();
+  if(r.kind==='model'){const el=track.children[i];startStage(el,r).catch(e=>{const p=document.createElement('p');p.className='wait';p.textContent=e.message||'This model could not be shown';el.replaceChildren(p)})}}
+function go(i){if(slides[i])track.scrollTo({left:i*track.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function open(id){
+  const r=results.find(x=>x.id===id);if(!r)return;
+  slides=results.filter(x=>x.task===r.task);at=-1;
+  track.innerHTML=slides.map(slideHTML).join('');
+  if(!$('view').open)$('view').showModal();
+  const i=slides.indexOf(r);track.scrollTo({left:i*track.clientWidth,behavior:'instant'});show(i)}
+function shut(){stopStage();at=-1;slides=[];track.replaceChildren();if($('view').open)$('view').close()}
+function leave(){location.hash=back}
+let settle;track.addEventListener('scroll',()=>{clearTimeout(settle);settle=setTimeout(()=>{if(slides.length)show(Math.round(track.scrollLeft/track.clientWidth))},90)});
+let wide=0;const turned=new ResizeObserver(()=>{if(wide!==track.clientWidth){wide=track.clientWidth;if(at>=0)track.scrollTo({left:at*wide,behavior:'instant'})}});turned.observe(track);
+function unzoom(s){if(!s?.classList.contains('zoomed'))return;s.classList.remove('zoomed');s.querySelector('img').style.width=''}
+track.addEventListener('click',e=>{
+  if(e.target.tagName!=='IMG')return;
+  const s=e.target.closest('.slide'),b=e.target.getBoundingClientRect();
+  if(s.classList.contains('zoomed'))return unzoom(s);
+  const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height,w=Math.max(b.width*2.5,Math.min(e.target.naturalWidth,b.width*5));
+  s.classList.add('zoomed');e.target.style.width=w+'px';
+  s.scrollLeft=x*w-s.clientWidth/2;s.scrollTop=y*w*b.height/b.width-s.clientHeight/2});
+$('prev').onclick=()=>go(at-1);$('next').onclick=()=>go(at+1);$('close').onclick=leave;$('reset').onclick=()=>stage?.reset();
+$('view').addEventListener('cancel',e=>{e.preventDefault();leave()});
+$('view').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();go(at-1)}if(e.key==='ArrowRight'){e.preventDefault();go(at+1)}});
+
+/* ---------- routing and data ---------- */
+function route(){
+  const h=location.hash;
+  if(h.startsWith('#r-')){if(got.tasks&&got.results&&slides[at]?.id!==h.slice(3))open(h.slice(3));return}
+  back=h||'#all';shut();render()}
+addEventListener('hashchange',route);
+$('older').onclick=()=>{shown+=12;render()};
+setInterval(()=>{if(!$('view').open)render()},60e3);
+
+async function start(){
+  const db=await claude.use('db');
+  if(!db)return note('Your results could not be loaded','Open this page while signed in to the Claude account that owns it.');
+  const late=setTimeout(()=>{stale=true;if(!got.tasks||!got.results)note('Still connecting','The hub cannot reach its data yet. It keeps trying by itself.');foot()},10e3);
+  const fail=()=>{clearTimeout(late);stale=true;foot();if(!got.tasks||!got.results)note('Your results could not be loaded','Reload the page to try again.')};
+  const list=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  const on=(name,q,put)=>q.onSnapshot(s=>{
+    put(list(s));const first=!got[name];got[name]=true;
+    if(!s.metadata.fromCache){clearTimeout(late);if(stale){stale=false;foot()}}
+    render();if(first&&location.hash.startsWith('#r-'))route()},fail);
+  on('projects',db.collection('projects').limit(200),v=>projects=new Map(v.map(p=>[p.id,p])));
+  on('tasks',db.collection('tasks').orderBy('updatedAt','desc').limit(100),v=>tasks=v);
+  on('results',db.collection('results').orderBy('createdAt','desc').limit(500),v=>results=v);
+  usage()}
+let used='';
+function foot(){$('foot').textContent=[stale?'Connection lost, so this may be out of date.':'',used].filter(Boolean).join(' ')}
+async function usage(){try{const a=await claude.use('assets');if(!a)return;const{usage:u}=await a.list();
+  const mb=n=>n>=2**30?+(n/2**30).toFixed(1)+' GB':n<2**20?'under 1 MB':Math.round(n/2**20)+' MB';used=`${u.files} files stored, ${mb(u.bytes)} of ${mb(u.maxBytes)} used.`;foot()}catch{}}
+if(window.claude?.use)start().catch(()=>note('Your results could not be loaded','Reload the page to try again.'));
+else note('Open this page on claude.ai','The hub reads its results from your Claude account.');
+}
+</script>
+</body>
+</html>

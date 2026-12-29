@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#121212">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#22586f"/></marker></defs>
+  <g fill="#e3ecf0"><rect x="10" y="10" width="120" height="66"/><rect x="140" y="10" width="120" height="66"/><rect x="270" y="10" width="120" height="66"/></g>
+  <g text-anchor="middle"><g font-weight="bold"><text x="70" y="38">Project A</text><text x="200" y="38">Project B</text><text x="330" y="38">Project C</text></g>
+  <g fill="#4b565c" font-size="14"><text x="70" y="60">in the cloud</text><text x="200" y="60">in the cloud</text><text x="330" y="60">on a laptop</text></g></g>
+  <g stroke="#22586f" stroke-width="2" fill="none"><path d="M70 76V122" marker-end="url(#a)"/><path d="M200 76V122" marker-end="url(#a)"/><path d="M330 76V122" marker-end="url(#a)"/></g>
+  <rect x="11" y="125" width="378" height="66" fill="none" stroke="#22586f" stroke-width="2"/>
+  <text x="200" y="153" text-anchor="middle" font-weight="bold">preview-hub skill</text>
+  <text x="200" y="175" text-anchor="middle" font-size="14" fill="#4b565c">the same one in every project</text>
+  <g stroke="#22586f" stroke-width="2" fill="none"><path d="M100 191V266" marker-end="url(#a)"/><path d="M300 191V266" marker-end="url(#a)"/></g>
+  <text x="110" y="226">writes status</text><text x="110" y="244">and steps</text><text x="290" y="235" text-anchor="end">uploads files</text>
+  <rect x="10" y="270" width="380" height="84" fill="#e3120b"/>
+  <g fill="#fff" text-anchor="middle"><text x="200" y="306" font-size="21" font-weight="bold">Preview hub</text><text x="200" y="332">one private page on claude.ai</text></g>
+  <g stroke="#22586f" stroke-width="2" fill="none"><path d="M100 354V426" marker-end="url(#a)"/><path d="M300 354V426" marker-end="url(#a)"/></g>
+  <text x="200" y="395" text-anchor="middle">updates live</text>
+  <g fill="#e3ecf0"><rect x="20" y="430" width="160" height="56"/><rect x="220" y="430" width="160" height="56"/></g>
+  <g text-anchor="middle" font-weight="bold"><text x="100" y="463">Your phone</text><text x="300" y="463">Your laptop</text></g>
+</svg>
