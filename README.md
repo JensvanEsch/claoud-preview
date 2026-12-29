@@ -17,7 +17,7 @@ One private web page that shows what Claude is working on in every project, with
 
 ## Install the skill
 
-In a cloud session on this repository, ask Claude to send you `plugin/` as `preview-hub.plugin`, then press **Save plugin** on the file's card. In a session on your own computer, Claude can save it to your account directly. New sessions in every project then have it. Sessions that are already open need a restart. After changing the skill, raise `version` in `plugin/.claude-plugin/plugin.json` and save it again.
+In a cloud session on this repository, ask Claude to send you `plugin/` as `preview-hub.plugin`, then press **Save plugin** on the file's card. In a session on your own computer, Claude can save it to your account directly. New sessions in every project then have it. A cloud session that is already open picked it up by itself within minutes, but without the start-of-session reminder, so tell it once to use the preview-hub skill from now on. After changing the skill, raise `version` in `plugin/.claude-plugin/plugin.json` and save it again.
 
 ## Change the page
 
