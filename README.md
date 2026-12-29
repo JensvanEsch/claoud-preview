@@ -28,9 +28,9 @@ New sessions in every project then have it.
 ## Update the skill
 
 1. Change the files in `plugin/` and raise `version` in `plugin/.claude-plugin/plugin.json`.
-2. Put the change on `main`.
+2. Merge the change into `main` through a pull request.
 
-With **Sync automatically** on, your account takes the new version from there. **Check for updates** on the marketplace fetches it right away. New sessions start with it. A session that was already open may need to be told to load the preview-hub skill again.
+With **Sync automatically** on, your account should then take the new version by itself. A direct push to `main` is not picked up ([reported bug](https://github.com/anthropics/claude-code/issues/93825)). After one, or when an update does not arrive, press **Check for updates** on the marketplace. New sessions start with the new version. A session that was already open may need to be told to load the preview-hub skill again.
 
 ## Interactive apps
 
