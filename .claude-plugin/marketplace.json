@@ -1,0 +1,12 @@
+{
+  "name": "claoud-preview",
+  "owner": { "name": "JensvanEsch" },
+  "description": "The Preview hub skill, installed from this repository so that a change here reaches every project.",
+  "plugins": [
+    {
+      "name": "preview-hub",
+      "source": "./plugin",
+      "description": "Shows what Claude is working on, and the results it produces, on one private web page for all projects."
+    }
+  ]
+}

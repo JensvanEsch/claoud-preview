@@ -10,15 +10,27 @@ One private web page that shows what Claude is working on in every project, with
 |---|---|
 | `hub/index.html` | The page. It holds no data: tasks, results and files live in the page's own storage on claude.ai. |
 | `plugin/` | The `preview-hub` plugin that every project uses. |
+| `.claude-plugin/marketplace.json` | Lets claude.ai install the plugin straight from this repository. |
 | `plugin/skills/preview-hub/SKILL.md` | The rules for Claude: when to post, what to post, and the record format. |
 | `plugin/skills/preview-hub/scripts/mesh2json.py` | Turns STL and OBJ files into the 3D format the page shows. |
 | `plugin/hooks/` | A short reminder at the start of each session, so that posting happens without asking. |
 | `dev/check.js` | Opens the page with invented data on three screens and checks it. |
 | `dev/sample-app.html` | A small lamp to dim: the sample app that the check runs. |
 
-## Install the skill
+## Install the skill, once
 
-In a cloud session on this repository, ask Claude to send you `plugin/` as `preview-hub.plugin`, then press **Save plugin** on the file's card. In a session on your own computer, Claude can save it to your account directly. New sessions in every project then have it. A cloud session that is already open picked it up by itself within minutes, but without the start-of-session reminder, so tell it once to use the preview-hub skill from now on. After changing the skill, raise `version` in `plugin/.claude-plugin/plugin.json` and save it again.
+1. On <https://claude.ai/customize/plugins>, choose **Add > Add marketplace** and enter `JensvanEsch/claoud-preview`.
+2. Turn on **Sync automatically** for it, and add its **preview-hub** plugin.
+3. Remove an older `preview-hub` that was uploaded as a file, so that sessions don't get the skill twice.
+
+New sessions in every project then have it.
+
+## Update the skill
+
+1. Change the files in `plugin/` and raise `version` in `plugin/.claude-plugin/plugin.json`.
+2. Put the change on `main`.
+
+With **Sync automatically** on, your account takes the new version from there. **Check for updates** on the marketplace fetches it right away. New sessions start with it. A session that was already open may need to be told to load the preview-hub skill again.
 
 ## Interactive apps
 
