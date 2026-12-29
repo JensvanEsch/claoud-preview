@@ -1,6 +1,6 @@
 # Preview hub
 
-One private web page that shows what Claude is working on in every project, with the images, plots, schematics, feature output and 3D models it produces. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
+One private web page that shows what Claude is working on in every project, with the images, plots, schematics, feature output, 3D models and interactive apps it produces. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
 
 ![How it works](docs/how-it-works.svg)
 
@@ -13,11 +13,16 @@ One private web page that shows what Claude is working on in every project, with
 | `plugin/skills/preview-hub/SKILL.md` | The rules for Claude: when to post, what to post, and the record format. |
 | `plugin/skills/preview-hub/scripts/mesh2json.py` | Turns STL and OBJ files into the 3D format the page shows. |
 | `plugin/hooks/` | A short reminder at the start of each session, so that posting happens without asking. |
-| `dev/check.js` | Opens the page with invented data on three screen sizes and checks it. |
+| `dev/check.js` | Opens the page with invented data on three screens and checks it. |
+| `dev/sample-app.html` | A small lamp to dim: the sample app that the check runs. |
 
 ## Install the skill
 
 In a cloud session on this repository, ask Claude to send you `plugin/` as `preview-hub.plugin`, then press **Save plugin** on the file's card. In a session on your own computer, Claude can save it to your account directly. New sessions in every project then have it. A cloud session that is already open picked it up by itself within minutes, but without the start-of-session reminder, so tell it once to use the preview-hub skill from now on. After changing the skill, raise `version` in `plugin/.claude-plugin/plugin.json` and save it again.
+
+## Interactive apps
+
+A result of kind `app` is a live page, such as a simulator. It is a private artifact of its own, and the result holds only its link. The hub runs it in the full-screen viewer with the artifact embed feature, one at a time, and stops it when you leave the slide. While it runs, everything you do inside it stays inside it. To go to another result, use Previous and Next, or swipe the bar above or the caption below. If the app cannot run there, the slide shows a link to it.
 
 ## Change the page
 
@@ -27,6 +32,8 @@ In a cloud session on this repository, ask Claude to send you `plugin/` as `prev
    ```bash
    node dev/check.js <sample files> <three package> <output folder>
    ```
+
+   The check uses a stand-in for the embed feature, which exists only on claude.ai. So after a change to how apps run, also open one on the real page.
 
 3. Ask Claude to update the existing Preview hub artifact with the file. Tasks and results stay.
 

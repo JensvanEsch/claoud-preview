@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sample lamp</title>
+<meta name="claude:search" content="A small sample app: a pendant lamp in a dark blue room. Drag left or right to dim it, press Off, Half or Full, or use the arrow keys. A test page for running interactive results inside the Preview hub; also a dimmer or light switch demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* A sample "app" result: one file, nothing loaded from elsewhere, fills whatever window it gets */
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:#17303f;color:#f4efe2;color-scheme:dark;font:16px/1.4 system-ui,sans-serif;overflow:hidden}
+#room{flex:1;min-height:0;position:relative;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+#room svg{position:absolute;inset:0;width:100%;height:100%}
+#room:focus-visible{outline:3px solid #ffd27a;outline-offset:-3px}
+#glow{opacity:var(--on)}
+.panel{background:#f4efe2;color:#17303f;padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.panel p{flex:1;min-width:130px}
+output{display:block;font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.panel div{display:flex;gap:8px}
+button{min-width:60px;height:46px;border:2px solid #17303f;background:none;color:inherit;font:600 16px system-ui,sans-serif;cursor:pointer}
+button[aria-pressed=true]{background:#17303f;color:#f4efe2}
+button:focus-visible{outline:3px solid #c4570f;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="room" tabindex="0" role="slider" aria-label="Brightness" aria-valuemin="0" aria-valuemax="100">
+  <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ffd27a" stop-opacity=".12"/></linearGradient></defs>
+    <path id="glow" d="M150 150L20 400H380L250 150z" fill="url(#g)"/>
+    <path d="M200 0V78" stroke="#f4efe2" stroke-width="3"/>
+    <path d="M188 78h24l6 18c26 6 42 26 44 54H138c2-28 18-48 44-54z" fill="#d9682a"/>
+    <ellipse cx="200" cy="150" rx="26" ry="9" fill="#4a5f6b"/><ellipse cx="200" cy="150" rx="26" ry="9" fill="#fff3cf" style="opacity:var(--on)"/>
+  </svg>
+</div>
+<div class="panel"><p><output id="level"></output><span id="how">Drag the light left or right</span></p>
+  <div><button data-v="0">Off</button><button data-v="50">Half</button><button data-v="100">Full</button></div></div>
+<script>
+{
+const $=id=>document.getElementById(id),room=$('room');
+let v=60,drag=null;
+try{v=+(localStorage.getItem('sample-lamp')??60)}catch{}
+function set(n,how){
+  v=Math.max(0,Math.min(100,Math.round(n)));
+  document.body.style.setProperty('--on',v/100);$('level').textContent=v+'%';if(how)$('how').textContent=how;
+  room.setAttribute('aria-valuenow',v);
+  for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.v===v);
+  try{localStorage.setItem('sample-lamp',v)}catch{}}
+room.onpointerdown=e=>{drag={x:e.clientX,v};room.setPointerCapture(e.pointerId)};
+room.onpointermove=e=>{if(drag)set(drag.v+(e.clientX-drag.x)/room.clientWidth*120,'Set by dragging')};
+room.onpointerup=room.onpointercancel=()=>drag=null;
+for(const b of document.querySelectorAll('button'))b.onclick=()=>set(+b.dataset.v,'Set with a button');
+addEventListener('keydown',e=>{const d={ArrowLeft:-5,ArrowRight:5,ArrowDown:-5,ArrowUp:5}[e.key];if(d){e.preventDefault();set(v+d,'Set with the arrow keys')}});
+set(v);
+}
+</script>
+</body>
+</html>

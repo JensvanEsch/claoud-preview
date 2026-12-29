@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Preview hub</title>
-<meta name="claude:search" content="A private results page for coding projects. It shows what Claude is working on now in each project, with the pictures, plots, schematics, feature output and 3D models each task produced. Open any result full screen, zoom, swipe to the next one or rotate a model. Also known as a results viewer, project dashboard or gallery.">
+<meta name="claude:search" content="A private results page for coding projects. It shows what Claude is working on now in each project, with the pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. Also known as a results viewer, project dashboard or gallery.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
 <style>
@@ -57,6 +57,10 @@ h2{font:600 23px/1.15 var(--serif);text-wrap:balance;overflow-wrap:break-word;ma
 .pic.paper{background:#fff}.pic.paper img{padding:4%}
 .pic pre{margin:0;padding:12px 14px;font:13px/1.45 var(--mono);width:100%;height:100%;overflow:hidden;text-align:left;color:var(--ink);-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
 .pic small{font-size:14px;color:var(--soft);padding:12px;text-align:center}
+.launch{align-content:center;gap:12px}
+.launch svg{width:52px;height:52px;color:var(--slate)}
+.launch b{padding:8px 22px;border:1px solid var(--ink);font-weight:500;font-size:15px}
+.shot:hover .launch b{background:var(--ink);color:var(--bg)}
 .shot{text-decoration:none;display:block}
 .shot strong{display:block;font-weight:500;font-size:15px;line-height:1.35;margin-top:8px;overflow-wrap:break-word}
 .shot span.kind{font-size:14px;color:var(--soft)}
@@ -87,6 +91,8 @@ dialog button:hover{background:#1b2a32}
 dialog button:disabled{opacity:.3;cursor:default;background:none}
 dialog button svg{width:22px;height:22px;display:block;margin:auto}
 .track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+.track.held{overflow-x:hidden}  /* an app is running: only the buttons and the bars change slides */
+.track.held .slide{overscroll-behavior:none}
 .slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;overflow:auto;position:relative}
 .slide img{flex:none;margin:auto;max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
 .slide.paper img{background:#fff;width:min(100%,1100px);height:auto;padding:16px}
@@ -95,6 +101,9 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 .slide pre{margin:0;padding:16px;font:14px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;width:100%;max-width:1100px;margin-inline:auto}
 .slide canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .slide .wait{margin:auto;color:#a9b8bf;padding:16px;text-align:center}
+.slide.app{overflow:hidden}
+.slide.app>div{width:100%;height:100%}.slide.app>div>.wait{display:grid;align-content:center;height:100%}
+.slide .wait a{display:block;padding:12px;color:#eef3f5;font-weight:500;text-underline-offset:3px}
 .cap{padding:10px 16px max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start}
 .cap strong{font:600 20px/1.2 var(--serif)}
 .cap p{color:#c6d2d7;font-size:15px;max-width:75ch;max-height:22vh;overflow:auto}
@@ -125,11 +134,11 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 /* Data written by Claude sessions through the preview-hub skill (see plugin/skills/preview-hub/SKILL.md):
    projects/{slug} {name}
    tasks/{id}      {project,title,state:'working'|'needs-you'|'done',now,steps:[{text,done}],sessionUrl,startedAt,updatedAt}
-   results/{id}    {project,task,kind:'image'|'schematic'|'model'|'output',title,caption,asset,text,createdAt} */
+   results/{id}    {project,task,kind:'image'|'schematic'|'model'|'output'|'app',title,caption,asset,text,artifact,createdAt} */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const blob=id=>'/_blob/'+encodeURIComponent(id);
-const KINDS={image:'Image',schematic:'Schematic',model:'3D model',output:'Output'};
+const KINDS={image:'Image',schematic:'Schematic',model:'3D model',output:'Output',app:'Interactive'};
 const QUIET=45*60e3;                       // a "working" task silent for this long is no longer shown as live
 const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.147.0/';
 let projects=new Map(),tasks=[],results=[],got={tasks:false,results:false},stale=false,shown=12;
@@ -152,8 +161,16 @@ function allTasks(){
   return list.sort((a,b)=>rank(b)-rank(a)||b.updatedAt-a.updatedAt)}
 const filter=()=>location.hash.startsWith('#p-')?location.hash.slice(3):null;
 
+/* An app is a private artifact of its own. Only a claude.ai artifact link is ever opened or embedded. */
+function appLink(r){
+  try{const u=new URL(r.artifact);
+    return u.origin==='https://claude.ai'&&!u.username&&!u.password&&/^\/([\w-]+\/)*artifact\/[\w%.~-]+(\/[\w%.~-]+)?\/?$/.test(u.pathname)?u.href:null}
+  catch{return null}}
+
 /* ---------- main page ---------- */
+const APP='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 9h38v30H5zM5 17h38M13 25h22M13 32h22"/><g fill="currentColor"><circle cx="20" cy="25" r="3"/><circle cx="29" cy="32" r="3"/></g></svg>';
 function pic(r){
+  if(r.kind==='app')return`<span class="pic launch">${appLink(r)?APP+'<b>Open</b>':'<small>This app has no valid link</small>'}</span>`;
   if(r.kind==='output')return`<span class="pic"><pre>${esc(String(r.text||'').slice(0,900))}</pre></span>`;
   if(r.kind==='model')return`<span class="pic" data-mesh="${esc(r.asset)}"><small>Loading 3D model</small></span>`;
   return`<span class="pic${r.kind==='schematic'?' paper':''}"><img src="${esc(blob(r.asset))}" alt="${esc(r.title)}" loading="lazy" decoding="async"></span>`}
@@ -260,6 +277,30 @@ async function startStage(slide,r){
   $('reset').hidden=false;
   if(m.size)caption(r,m.size.map(n=>+n.toPrecision(4)).join(' × ')+' '+(m.unit||'units'))}
 
+/* ---------- interactive apps ---------- */
+/* The one running app, embedded live from its own artifact while its slide is open */
+let app;
+function appNote(r,text){const link=appLink(r);
+  return`<p class="wait">${link?text:'This app has no valid link.'}${link?`<a href="${esc(link)}">Open it in its own page</a>`:''}</p>`}
+function stopApp(){if(!app)return;const was=app;app=null;track.classList.remove('held');
+  try{was.embed?.remove()}catch{}
+  if(was.slide.isConnected)was.slide.innerHTML=appNote(was.r,'')}
+async function startApp(slide,r){
+  const link=appLink(r);if(!link)return;
+  const me=app={slide,r},box=document.createElement('div');
+  box.innerHTML=appNote(r,'Starting the app.');slide.replaceChildren(box);track.classList.add('held');
+  const fail=()=>{if(app!==me)return;stopApp();slide.innerHTML=appNote(r,'This app could not run here.')};
+  try{
+    const embed=await claude.use('embed');
+    if(app!==me)return;
+    if(!embed?.render)return fail();
+    const e=await embed.render(box,{server:'Artifacts',tool:'render_artifact',input:{slug:link},theme:'dark'});
+    if(app!==me)return e.remove();
+    me.embed=e;
+    const heard=({status,reason})=>{if(status==='fallback'||status==='blocked'&&reason!=='needs_allow')fail()};  // needs_allow: the frame itself asks
+    e.onStatus(heard);if(e.status==='fallback')fail()}
+  catch{fail()}}
+
 /* ---------- full-screen viewer ---------- */
 let slides=[],at=-1,back='#all';
 const track=$('track');
@@ -267,6 +308,7 @@ function caption(r,extra){$('caption').textContent=[r.caption,extra].filter(Bool
 function slideHTML(r){
   if(r.kind==='output')return`<div class="slide" tabindex="0"><pre>${esc(r.text)}</pre></div>`;
   if(r.kind==='model')return'<div class="slide"><p class="wait">Loading 3D model</p></div>';
+  if(r.kind==='app')return`<div class="slide app">${appNote(r,'')}</div>`;
   return`<div class="slide${r.kind==='schematic'?' paper':''}"><img src="${esc(blob(r.asset))}" alt="${esc(r.caption||r.title)}" loading="lazy"></div>`}
 function show(i){
   if(i===at||!slides[i])return;
@@ -275,18 +317,31 @@ function show(i){
   $('where').textContent=`${projectName(r.project)}, ${i+1} of ${slides.length}`;
   $('prev').disabled=i===0;$('next').disabled=i===slides.length-1;
   try{history.replaceState(null,'','#r-'+r.id)}catch{}
-  stopStage();
+  stopStage();stopApp();
+  if(r.kind==='app')startApp(track.children[i],r);
   if(r.kind==='model'){const el=track.children[i];startStage(el,r).catch(e=>{const p=document.createElement('p');p.className='wait';p.textContent=e.message||'This model could not be shown';el.replaceChildren(p)})}}
 function go(i){if(slides[i])track.scrollTo({left:i*track.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function open(id){
   const r=results.find(x=>x.id===id);if(!r)return;
+  stopStage();stopApp();
   slides=results.filter(x=>x.task===r.task);at=-1;
   track.innerHTML=slides.map(slideHTML).join('');
   if(!$('view').open)$('view').showModal();
   const i=slides.indexOf(r);track.scrollTo({left:i*track.clientWidth,behavior:'instant'});show(i)}
-function shut(){stopStage();at=-1;slides=[];track.replaceChildren();if($('view').open)$('view').close()}
+function shut(){stopStage();stopApp();at=-1;slides=[];track.replaceChildren();if($('view').open)$('view').close()}
 function leave(){location.hash=back}
-let settle;track.addEventListener('scroll',()=>{clearTimeout(settle);settle=setTimeout(()=>{if(slides.length)show(Math.round(track.scrollLeft/track.clientWidth))},90)});
+let settle;const settled=()=>{
+  if(!slides.length)return;const i=Math.round(track.scrollLeft/track.clientWidth),el=track.children[i];
+  // an app stops the track from moving, so it starts only once its slide has come to rest
+  if(i!==at&&slides[i]?.kind==='app'&&Math.abs(el.getBoundingClientRect().left-track.getBoundingClientRect().left)>2)return wait();
+  show(i)};
+const wait=()=>{clearTimeout(settle);settle=setTimeout(settled,90)};
+track.addEventListener('scroll',wait);
+/* Swiping the bars above and below changes slides too, because a running app keeps its own touches */
+let from;for(const b of document.querySelectorAll('.bar,.cap')){
+  b.addEventListener('touchstart',e=>{const t=e.touches[0];from=e.touches.length===1?[t.clientX,t.clientY]:null},{passive:true});
+  b.addEventListener('touchend',e=>{if(!from)return;const t=e.changedTouches[0],x=t.clientX-from[0],y=t.clientY-from[1];from=null;
+    if(Math.abs(x)>48&&Math.abs(x)>2*Math.abs(y))go(at-Math.sign(x))})}
 let wide=0;const turned=new ResizeObserver(()=>{if(wide!==track.clientWidth){wide=track.clientWidth;if(at>=0)track.scrollTo({left:at*wide,behavior:'instant'})}});turned.observe(track);
 function unzoom(s){if(!s?.classList.contains('zoomed'))return;s.classList.remove('zoomed');s.querySelector('img').style.width=''}
 track.addEventListener('click',e=>{
@@ -298,7 +353,7 @@ track.addEventListener('click',e=>{
   s.scrollLeft=x*w-s.clientWidth/2;s.scrollTop=y*w*b.height/b.width-s.clientHeight/2});
 $('prev').onclick=()=>go(at-1);$('next').onclick=()=>go(at+1);$('close').onclick=leave;$('reset').onclick=()=>stage?.reset();
 $('view').addEventListener('cancel',e=>{e.preventDefault();leave()});
-$('view').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();go(at-1)}if(e.key==='ArrowRight'){e.preventDefault();go(at+1)}});
+addEventListener('keydown',e=>{if(!$('view').open)return;if(e.key==='ArrowLeft'){e.preventDefault();go(at-1)}if(e.key==='ArrowRight'){e.preventDefault();go(at+1)}});
 
 /* ---------- routing and data ---------- */
 function route(){
