@@ -20,7 +20,7 @@ function mock() {
       r1: { project: 'alpha', task: 't1', kind: 'model', title: 'Bracket with motor', caption: 'Flange holes line up with the motor.', asset: 'model1', createdAt: now - 2 * min },
       r2: { project: 'alpha', task: 't1', kind: 'schematic', title: 'How the hub works', caption: 'Every project posts to one page.', asset: 'svg1', createdAt: now - 9 * min },
       r3: { project: 'alpha', task: 't1', kind: 'image', title: 'Deflection under load', caption: 'Two load cases over time.', asset: 'img1', createdAt: now - 12 * min },
-      r4: { project: 'beta', task: 't2', kind: 'output', title: 'Checkout totals', caption: 'Output of the new price function.', text: 'item            qty   price\n---------------------------\nmosaic kit       2    49.90\nframe            1    19.00\n---------------------------\ntotal                118.80\n<script>alert(1)<\/script>', createdAt: now - 30 * min },
+      r4: { project: 'beta', task: 't2', kind: 'output', title: 'Checkout totals', caption: 'Output of the new price function.', text: 'item            qty   price\n---------------------------\nposter set       2    49.90\nframe            1    19.00\n---------------------------\ntotal                118.80\n<script>alert(1)<\/script>', createdAt: now - 30 * min },
       r5: { project: 'gamma', task: 't3', kind: 'image', title: 'Ripple against spacing', caption: '', asset: 'img1', createdAt: now - 26 * 60 * min },
       r6: { project: 'gamma', task: 't3', kind: 'image', title: 'Deleted file', caption: '', asset: 'gone', createdAt: now - 27 * 60 * min },
       r7: { project: 'beta', task: 'lost', kind: 'image', title: 'Result without a task', caption: '', asset: 'img1', createdAt: now - 50 * 60 * min },
