@@ -11,8 +11,8 @@ One private web page that shows what Claude is working on in every project, with
 | `hub/index.html` | The page. It holds no data: tasks, results and files live in the page's own storage on claude.ai. |
 | `plugin/` | The `preview-hub` plugin that every project uses. |
 | `.claude-plugin/marketplace.json` | Lets claude.ai install the plugin straight from this repository. |
-| `plugin/skills/preview-hub/SKILL.md` | What a working session does: hand the hub to an agent of its own, and tell it when something changes. Every session loads it, so keep it short. |
-| `plugin/agents/hub.md` | That agent: when to post, what to keep up to date, and the record format. |
+| `plugin/skills/preview-hub/SKILL.md` | What a working session does: write the status, and start the hub agent at the end. Every session loads it, so keep it short. |
+| `plugin/agents/hub.md` | That agent: what to post, what to keep up to date, and the record format. Its first lines set its model and the only tools it gets. |
 | `plugin/skills/preview-hub/guides/` | How to make each kind of page. The agent opens one only when it needs it. |
 | `plugin/skills/preview-hub/scripts/diagram.js` | Draws the diagrams. The page and the check below share this one file. |
 | `plugin/skills/preview-hub/scripts/draw.js` | Checks a diagram or an architecture, and previews it for phone and laptop before Claude posts it. |
@@ -28,7 +28,13 @@ One private web page that shows what Claude is working on in every project, with
 
 ## An agent of its own
 
-The session that does your work does not update the hub itself, because everything it reads for that would fill up its memory. It starts a second Claude in the background, the hub agent, and sends it a few lines: what you asked, when a step is finished, what is worth seeing, and what works at the end. The agent reads the rules, makes the pictures and diagrams, writes the texts in `docs/hub/` and refreshes the files. The session only gets one or two lines back.
+The session that does your work only writes the status itself: a few short records, sent together with other work. Everything else would fill up its memory. So at the end of a prompt it starts a second Claude in the background, the hub agent, and tells it in a few lines what is worth seeing and what changed. The agent reads the rules, makes the pictures and diagrams, writes the texts in `docs/hub/` and refreshes the files. The session only gets one or two lines back.
+
+To keep it cheap:
+
+- **One agent per prompt, and a fresh one each time.** An agent that is woken again after more than five minutes has to load everything it read before.
+- **A cheaper model.** The agent runs on Sonnet, whatever the session runs on.
+- **Few tools.** It only gets the tools for files, commands and the hub. That makes it start with about 9,000 tokens instead of 60,000. If the artifacts connector ever gets another name than `claude-artifacts`, change it in the `tools` line of `plugin/agents/hub.md` too.
 
 ## Install the skill, once
 

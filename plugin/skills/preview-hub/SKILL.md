@@ -1,46 +1,58 @@
 ---
 name: preview-hub
-description: "Keep the user's Preview hub up to date: one private web page for all their projects that they watch from phone and laptop instead of reading the chat. It shows what you are working on, diagrams, plots, images, 3D models and interactive apps, each project's roadmap, architecture and digital twins, and its files. Use it in every session that does real work in a project (code, design, simulation, CAD, data analysis), without being asked. It takes a few lines: a subagent of its own does all the work on the page. Also use it when the user says 'show me', 'visualize this', 'put it on the hub', 'update the files on the hub' or 'post the result'. Not for quick questions, or for parts lists, notes and to-dos."
+description: "Keep the user's Preview hub up to date: one private web page for all their projects that they watch from phone and laptop instead of reading the chat. It shows what you are working on, diagrams, plots, images, 3D models and interactive apps, each project's roadmap, architecture and digital twins, and its files. Use it in every session that does real work in a project (code, design, simulation, CAD, data analysis), without being asked. It takes a few lines: you write the status, and a subagent does the rest once, at the end. Also use it when the user says 'show me', 'visualize this', 'put it on the hub', 'update the files on the hub' or 'post the result'. Not for quick questions, or for parts lists, notes and to-dos."
 ---
 
 # Preview hub
 
 The user reads this page, not the chat, to see what is going on: https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW
 
-**Leave the page to the hub agent.** The user explicitly wants a subagent of its own to do everything for the hub, in every session, so that updating it never fills up the session that does the work. So do not read the hub's records or guides, load its tools, run its scripts, or make or look at pictures that are only for the hub. Starting this agent needs no question to the user.
+You write only the status. A fresh subagent does everything else, once per prompt, at the end. So do not read the hub's guides, run its scripts, or make or look at pictures that are only for the hub.
 
-## Start it when work starts
+## The status: write it yourself
 
-Use the Agent tool with `subagent_type: "preview-hub:hub"`, in the background, and go on with your work. Keep the id it returns. The prompt is a few lines:
+Use `db_write` with slug `6a6b7fa2-c523-4ef7-a8f5-6e5e90c57ed5` (find it with ToolSearch: `select:mcp__claude-artifacts__db_write,mcp__claude-artifacts__db_get`, or use `ArtifactData`). Always send it in the same step as other work, never as a step of its own.
+
+`set` one record per prompt that asks for work, `tasks/<project>-<yyyymmdd>-<4 random characters>`:
+
+```json
+{"project": "greenhouse", "title": "Let the valve close by itself", "state": "working",
+ "now": "Timing how long the valve stays open.", "steps": [{"text": "Test it on the bench", "done": false}],
+ "sessionUrl": "https://claude.ai/code/session_…", "startedAt": 1798999200000, "updatedAt": 1798999200000}
+```
+
+- `project`: the repository name in lower case. The first time in a session, also `db_get` `projects/<project>`. If it is missing, `set` it to `{"name": "Greenhouse"}`.
+- `title`: under 60 characters. `steps`: 3 to 6, or none for a small task. Times: `date +%s%3N`.
+- `now`: one or two plain sentences for someone who has not seen the chat. No file names or step numbers.
+
+Later, `update` only `now`, `steps`, `state` and `updatedAt`, with the last version as `ifVersion`:
+- when the direction changes or a big step is finished, and at least every 30 minutes. Not after every step.
+- at the end: `done`, with what works and what does not, or `needs-you`, with the question itself.
+
+An answer or a correction continues the same task. Set a task that no longer waits for the user to `done`.
+
+## The rest: one agent, at the end
+
+Start it when the prompt's work is committed and pushed, and only if there is something worth seeing or files changed. Also when the user asks to see something. Use the Agent tool with `subagent_type: "preview-hub:hub"`, in the background, and a prompt like this, with full paths:
 
 ```text
 Project folder: /home/user/greenhouse, branch valve-timer
+Task: greenhouse-20270104-k3f9
 Asked: Let the valve close by itself after five minutes
-Steps: time the valve, test it on the bench, write it down
-Session: https://claude.ai/code/session_…
+Outcome: works on the bench, not tried in the greenhouse
+To see: the valve closes after 300 s, at most 2 s late; data in /tmp/x/times.csv
+Changed: added a timer between the controller and the valve
 ```
 
-If there is no such agent type, start a general-purpose agent, and begin its prompt with: "Read ${CLAUDE_PLUGIN_ROOT}/agents/hub.md and follow it. CLAUDE_PLUGIN_ROOT is ${CLAUDE_PLUGIN_ROOT}."
+- `To see`: at most three things, with the numbers that matter. Or `nothing`.
+- `Changed`: parts added, removed or connected differently, and what behaves differently. Or `only details`, and then the agent leaves the project's pages alone.
 
-## Keep it informed
+Start a new agent each time. Never send a finished one another message: that reloads all it has read. Leave the project folder alone until it reports, as it may commit in `docs/hub/`. Wait for that before the next agent, or before a pull request.
 
-Send it one to three sentences with SendMessage, to that id, with full paths of files. (If you do not have SendMessage, load it with ToolSearch.) Say what happened, not how to show it.
+If that agent type is missing, use a general-purpose agent with `model: "sonnet"`, and begin with: "Read ${CLAUDE_PLUGIN_ROOT}/agents/hub.md and follow it. CLAUDE_PLUGIN_ROOT is ${CLAUDE_PLUGIN_ROOT}."
 
-| When | Tell it |
-|---|---|
-| A step is finished or the direction changes, and at least every 30 minutes | What is done, and what you do now |
-| You have something worth seeing, at most three times per prompt | What the user should see in it, with the numbers that matter, and the file or the data |
-| You need the user | The question itself, before you end the turn |
-| The work is done or handed over | What works and what does not, which parts were added, removed or connected differently, and what behaves differently now |
+## Rules
 
-At that last one it updates the roadmap, the architecture, the twins and the copy of the files, and commits its own texts in `docs/hub/` to your branch. So commit and push your work first, and leave the project folder alone until it reports. If you are going to open or merge a pull request, wait for that report first.
-
-A new prompt that asks for work goes to the same agent: "Asked: …". If it cannot be reached any more, start a new one, and name the task that is still open.
-
-## What you say in the chat
-
-The agent reports in one or two lines. Pass on only what the user has to decide, or what failed. Do not repeat what is on the hub. A problem with the hub never holds up the work.
-
-Never send the agent passwords, keys, tokens or other people's personal data.
-
-The hub's source and these rules are in the user's `claoud-preview` repository on GitHub. Change them there, and only when asked. A change reaches every project once a pull request with it is merged into `main`, with `version` in `plugin/.claude-plugin/plugin.json` raised.
+- In the chat, pass on only what the user has to decide, or what failed. A problem with the hub never holds up the work.
+- Never put passwords, keys, tokens or other people's personal data on the hub or in the agent's prompt.
+- This plugin's source is the user's `claoud-preview` repository. Change it only when asked. It reaches every project through a pull request into `main` with a higher `version` in `plugin/.claude-plugin/plugin.json`.
