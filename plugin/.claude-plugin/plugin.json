@@ -1,5 +1,5 @@
 {
   "name": "preview-hub",
-  "version": "0.8.0",
-  "description": "Shows what Claude is working on, and the diagrams, plots, images, feature output, 3D models and interactive apps it produces, on one private web page for all projects. Every project has its roadmap and digital twins at the top, a tab that explains its architecture, and the files of each branch to browse."
+  "version": "0.9.0",
+  "description": "Shows what Claude is working on, and the diagrams, plots, images, feature output, 3D models and interactive apps it produces, on one private web page for all projects. Every project has its roadmap and digital twins at the top, a tab that explains its architecture, one that shows the layers and modules of its software, and the files of each branch to browse."
 }

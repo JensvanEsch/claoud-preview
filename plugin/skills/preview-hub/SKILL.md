@@ -1,6 +1,6 @@
 ---
 name: preview-hub
-description: "Keep the user's Preview hub up to date: one private web page for all their projects that they watch from phone and laptop instead of reading the chat. It shows what you are working on, diagrams, plots, images, 3D models and interactive apps, each project's roadmap, architecture and digital twins, and its files. Use it in every session that does real work in a project (code, design, simulation, CAD, data analysis), without being asked. It takes a few lines: you write the status, and a subagent does the rest once, at the end. Also use it when the user says 'show me', 'visualize this', 'put it on the hub', 'update the files on the hub' or 'post the result'. Not for quick questions, or for parts lists, notes and to-dos."
+description: "Keep the user's Preview hub up to date: one private web page for all their projects that they watch from phone and laptop instead of reading the chat. It shows what you are working on, diagrams, plots, images, 3D models and interactive apps, each project's roadmap, architecture, software layers and digital twins, and its files. Use it in every session that does real work in a project (code, design, simulation, CAD, data analysis), without being asked. It takes a few lines: you write the status, and a subagent does the rest once, at the end. Also use it when the user says 'show me', 'visualize this', 'put it on the hub', 'update the files on the hub' or 'post the result'. Not for quick questions, or for parts lists, notes and to-dos."
 ---
 
 # Preview hub
@@ -45,7 +45,7 @@ Changed: added a timer between the controller and the valve
 ```
 
 - `To see`: at most three things, with the numbers that matter. Or `nothing`.
-- `Changed`: parts added, removed or connected differently, and what behaves differently. Or `only details`, and then the agent leaves the project's pages alone.
+- `Changed`: parts or code modules added, removed or connected differently, and what behaves differently. Or `only details`, and then the agent leaves the project's pages alone.
 
 Start a new agent each time. Never send a finished one another message: that reloads all it has read. Leave the project folder alone until it reports, as it may commit in `docs/hub/`. Wait for that before the next agent, or before a pull request.
 

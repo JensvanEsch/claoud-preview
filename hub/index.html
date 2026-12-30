@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Preview hub</title>
-<meta name="claude:search" content="A private results page for coding projects. Each project has a roadmap at the top: its stages, where it is now and its goal. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. The digital twins and simulators of all projects stay at the top, one tap away. An Architecture tab per project explains how it works: the whole system in one diagram, then each part in more detail. A Files view per project shows its whole folder, for each branch: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
+<meta name="claude:search" content="A private results page for coding projects. Each project has a roadmap at the top: its stages, where it is now and its goal. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. The digital twins and simulators of all projects stay at the top, one tap away. An Architecture tab per project explains how it works: the whole system in one diagram, then each part in more detail. A Software Architecture tab per project shows the code as layers of modules, with a line from each module to what it uses. A Files view per project shows its whole folder, for each branch: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -144,7 +144,7 @@ footer{color:var(--soft);font-size:14px;padding-block:8px 40px}
 .part h2{margin:0}.part .name a{flex:none;display:inline-block;padding:12px 0;font-size:14px;color:var(--link);text-underline-offset:3px}
 .part dl{display:grid;align-content:start;gap:12px;margin:16px 0 0}
 .part dt{font-weight:600;font-size:15px}.part dd{margin:2px 0 0;font-size:15px;line-height:1.45;color:var(--soft)}
-.part dd a,.part dd span{display:inline-block;font:13px/1.5 var(--mono);overflow-wrap:anywhere}.part dd a{color:var(--link);text-underline-offset:3px;padding-block:3px}
+.part dd .file{display:inline-block;font:13px/1.5 var(--mono);overflow-wrap:anywhere}.part dd a{color:var(--link);text-underline-offset:3px;padding-block:3px}
 .draw .live{cursor:pointer;outline:none}.draw .live:focus-visible>rect,.draw .chosen>rect{stroke-width:3.2}
 .draw [data-key],.draw [data-ends]{transition:opacity .15s}.draw .away{opacity:.22}
 @media(min-width:860px){
@@ -152,7 +152,22 @@ footer{color:var(--soft);font-size:14px;padding-block:8px 40px}
   .part:not(.plain)>*{grid-column:1}.part:not(.plain)>.inside{grid-column:2;grid-row:1/4}.part .draw{margin-top:0}
   .part.plain dl{grid-template-columns:1fr 1fr;gap:14px 36px}
 }
-@media(max-width:480px){#pages.of .wrap{gap:6px}#pages.of a{padding-inline:10px}#pages.of svg{display:none}}
+
+/* Software: the layers of the code in one schematic, then each layer with its modules */
+#soft{padding-block:14px 40px}
+#soft .say{max-width:68ch}
+#soft .draw{display:grid;place-items:center;min-height:180px;margin-top:12px;padding:14px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+#soft .draw svg{display:block;max-width:100%;height:auto}
+#soft .told{position:sticky;bottom:10px;border:1.5px solid var(--ink);box-shadow:0 4px 18px #1f2a2e33;max-height:46vh;overflow:auto}
+#soft .told span{display:block;margin-top:4px}
+#soft .hint{margin-top:8px;font-size:14px;color:var(--soft)}
+#soft .none{padding-block:24px;color:var(--soft)}
+#soft .file{display:inline-block;font:13px/1.5 var(--mono);overflow-wrap:anywhere;padding-block:3px}#soft a{color:var(--link);text-underline-offset:3px}
+.layer{margin-top:28px;padding-top:20px;border-top:1.5px solid var(--grout)}.layer h2{margin:0}
+.layer dl{display:grid;gap:14px 36px;margin:14px 0 0}
+.layer dt a{display:inline-block;padding-block:4px;font-weight:600;font-size:16px}.layer dd{margin:2px 0 0;font-size:15px;line-height:1.45;color:var(--soft)}
+@media(min-width:860px){.layer dl{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){#pages.of .wrap{gap:5px;padding-inline:12px}#pages.of a{padding-inline:8px;font-size:14px}#pages.of svg,#pages.of .long{display:none}#pages.of .short{text-transform:capitalize}}
 
 /* Files of one project: the folder on the left, the open file on the right. A phone shows one of the two */
 .folder{display:grid;gap:0 36px;padding-block:18px 40px}
@@ -252,6 +267,7 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 <nav aria-label="Pages and digital twins" id="pages" hidden><div class="wrap"></div></nav>
 <section id="road" class="wrap" aria-label="Roadmap" hidden><h2></h2><div></div></section>
 <section id="arch" class="wrap" aria-label="Architecture" hidden></section>
+<section id="soft" class="wrap" aria-label="Software architecture" hidden></section>
 <section id="files" aria-label="Files" hidden><div class="wrap folder">
   <div class="side"><label class="pick" hidden>Branch <select id="branch"></select></label><p class="about" id="about"></p>
     <input id="find" type="search" placeholder="Find a file" aria-label="Find a file" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -282,6 +298,8 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
    roadmaps/{slug} {goal,stages:[{title,state:'done'|'now'|'next',note}],updatedAt}: the route of a project, shown at the top
    architectures/{slug} {intro,diagram,parts:[{id,title,text,diagram,details:[{name,text,file}]}],updatedAt}: how a project works, from the
                    whole system down. The id of a part is the id of its box in the first diagram
+   software/{slug} {intro,layers:[{title,text,modules:[{id,name,text,file,uses:[{to,why}]}]}],updatedAt}: the code of a project in layers,
+                   the top one first. A module without a file is something outside the project
    twins/{id}      {project,title,caption,artifact,updatedAt}: a digital twin, an app that always has a button at the top
    folders/{id}    {project,branch,index,packs:{key:asset},files,bytes,commit,changed,repo,copiedAt,changedAt}: a copy of one
                    branch of the project folder, made by plugin/skills/preview-hub/scripts/copy_folder.py. Older ones have the
@@ -291,7 +309,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const blob=id=>'/_blob/'+encodeURIComponent(id);
 const KINDS={diagram:'Diagram',image:'Image',schematic:'Schematic',model:'3D model',output:'Output',app:'Interactive'};
 const QUIET=45*60e3;                       // a "working" task silent for this long is no longer shown as live
-let projects=new Map(),folders=new Map(),roads=new Map(),archs=new Map(),tasks=[],results=[],twins=[],got={tasks:false,results:false},stale=false;
+let projects=new Map(),folders=new Map(),roads=new Map(),archs=new Map(),softs=new Map(),tasks=[],results=[],twins=[],got={tasks:false,results:false},stale=false;
 const RECENT=3;let shown=RECENT;              // the newest prompts that show; what is live or waits for the user always does
 const cards=new Map();
 
@@ -310,15 +328,15 @@ function allTasks(){
   const loose=results.filter(r=>!ids.has(r.task)).map(r=>({id:r.task||'loose-'+r.id,project:r.project,title:r.title,now:'',state:'done',updatedAt:r.createdAt}));
   const seen=new Set(),list=[...tasks,...loose].filter(t=>!seen.has(t.id)&&seen.add(t.id));
   return list.sort((a,b)=>rank(b)-rank(a)||b.updatedAt-a.updatedAt)}
-/* #p-{project}: its tasks. #a-{project}/{part}: its architecture. #f-{project}/{branch}: its files. #v-{8 hex digits}-{project}/{branch}: one file.
+/* #p-{project}: its tasks. #a-{project}/{part}: its architecture. #s-{project}/{module}: its software. #f-{project}/{branch}: its files. #v-{8 hex digits}-{project}/{branch}: one file.
    What follows the slash may be left out */
 function place(){
-  let [,k,project,file]=/^#([pafv])-(.+)$/.exec(location.hash)||[];
+  let [,k,project,file]=/^#([pasfv])-(.+)$/.exec(location.hash)||[];
   if(k==='v')[,file,project]=/^([0-9a-f]{8})-(.+)$/.exec(project)||[];
   if(!project)return{project:null};
   const cut=project.indexOf('/');let more=null;
   if(cut>=0){try{more=decodeURIComponent(project.slice(cut+1))}catch{}project=project.slice(0,cut)}
-  return k==='a'?{project,arch:true,part:more}:k==='p'?{project}:{project,files:true,file,branch:more}}
+  return k==='a'?{project,arch:true,part:more}:k==='s'?{project,soft:true,part:more}:k==='p'?{project}:{project,files:true,file,branch:more}}
 /* Which copy to show: the branch in the address, else the one already open, else the one that changed last */
 const picked=new Map(),onBranch=b=>b==null?'':'/'+encodeURIComponent(b);
 const filesAt=p=>`f-${p}${onBranch(picked.get(p))}`;
@@ -388,22 +406,22 @@ $('road').addEventListener('click',e=>{                                        /
 function buttons(f,page){
   const list=twins.filter(t=>!f||t.project===f).sort((a,b)=>projectName(a.project).localeCompare(projectName(b.project))||String(a.title).localeCompare(String(b.title)));
   $('pages').hidden=!f&&!list.length;$('pages').classList.toggle('of',!!f);
-  $('pages').firstElementChild.innerHTML=(f?[['p-'+f,'Tasks'],['a-'+f,'Architecture'],[filesAt(f),'Files']]:[]).map(([to,name])=>`<a href="#${esc(to)}"${to[0]===page?' aria-current="true"':''}>${name}</a>`).join('')
-    +list.map(t=>`<a href="#t-${esc(t.id)}" title="${esc(t.title)}">${APP}${f&&list.length<2?'Digital twin':esc(t.title)}</a>`).join('')}
+  $('pages').firstElementChild.innerHTML=(f?[['p-'+f,'Tasks'],['a-'+f,'Architecture'],['s-'+f,'<span>Software<span class="long"> Architecture</span></span>'],[filesAt(f),'Files']]:[]).map(([to,name])=>`<a href="#${esc(to)}"${to[0]===page?' aria-current="true"':''}>${name}</a>`).join('')
+    +list.map(t=>`<a href="#t-${esc(t.id)}" title="${esc(t.title)}">${APP}${f&&list.length<2?'<span><span class="long">Digital </span><span class="short">twin</span></span>':esc(t.title)}</a>`).join('')}
 function render(){
-  const at=place(),f=at.project;page=at.files?'f':at.arch?'a':'p',aside=page!=='p';buttons(f,page);
+  const at=place(),f=at.project;page=at.files?'f':at.arch?'a':at.soft?'s':'p',aside=page!=='p';buttons(f,page);
   if(!got.tasks||!got.results)return;
   const all=allTasks(),list=all.filter(t=>!f||t.project===f);
-  const slugs=[...new Set([...all.map(t=>t.project),...folders.keys(),...roads.keys(),...archs.keys()])];
+  const slugs=[...new Set([...all.map(t=>t.project),...folders.keys(),...roads.keys(),...archs.keys(),...softs.keys()])];
   road(f,aside,slugs);
   $('projects').parentElement.hidden=slugs.length<2&&!f;
   $('projects').innerHTML=[`<a href="#all"${f?'':' aria-current="true"'}>All projects</a>`,
     ...slugs.map(s=>`<a href="#${esc(at.files?filesAt(s):page+'-'+s)}"${f===s?' aria-current="true"':''}>${all.some(t=>t.project===s&&live(t))?'<i class="dot"></i>':''}${esc(projectName(s))}</a>`)].join('');
-  $('files').hidden=!at.files;$('arch').hidden=!at.arch;$('main').hidden=aside;
+  $('files').hidden=!at.files;$('arch').hidden=!at.arch;$('soft').hidden=!at.soft;$('main').hidden=aside;
   const newest=new Set([...list].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,shown)),keep=list.filter(t=>rank(t)||newest.has(t));
   $('older').hidden=aside||shown===RECENT&&keep.length===list.length;
   $('older').textContent=keep.length<list.length?`Show ${list.length-keep.length} older`:'Show only the last '+RECENT;
-  if(at.arch)drawArch(f);
+  if(at.arch)drawArch(f);if(at.soft)drawSoft(f);
   if(aside)return ticks();
   if(!list.length)return note('Nothing here yet',f?'This project has no tasks on the hub.':'When Claude starts work in one of your projects, the task and its results appear here by themselves.');
   const nodes=keep.map((t,i)=>{
@@ -427,7 +445,7 @@ const elk=()=>drawing??=Promise.all([script(CDN+'elkjs@0.11.1/lib/elk.bundled.js
 let drawing;
 async function drawIn(el,r,opt){
   const no=el.no=(el.no||0)+1;
-  try{const e=await elk();if(!r?.diagram)throw 0;const d=await HubDiagram.draw(r.diagram,{...opt,elk:e});if(el.no!==no)return;d.svg.setAttribute('aria-label',r.caption||r.title||'Diagram');el.replaceChildren(d.svg);return d.svg}
+  try{const e=await elk();if(!r?.diagram)throw 0;const d=await HubDiagram.draw(r.diagram,{...opt,elk:e});if(el.no!==no)return;if(d.bare)d.svg.dataset.bare=1;d.svg.setAttribute('aria-label',r.caption||r.title||'Diagram');el.replaceChildren(d.svg);return d.svg}
   catch{if(el.no!==no)return;const s=document.createElement('small');s.className='wait';s.textContent='This diagram could not be drawn';el.replaceChildren(s)}}
 const fitted=new ResizeObserver(es=>{for(const e of es){const el=e.target,w=Math.floor(e.contentRect.width);
   if(w<60||el.drawnAt===w)continue;el.drawnAt=w;const hero=!!el.closest('.hero');
@@ -451,12 +469,12 @@ function light(box,part){                                                      /
 
 /* ---------- architecture ---------- */
 /* One page per project: the whole system first, then each part of it with its own diagram, then the details of that part */
+const fileLink=(project,p)=>folders.has(project)?` <a class="file" href="#v-${hex(hash(p))}-${esc(project)}${onBranch(picked.get(project))}">${esc(p)}</a>`:` <span class="file">${esc(p)}</span>`;
 let archShown='',aim=null;
 function drawArch(project){
   const a=archs.get(project),box=$('arch');
   if(!a?.diagram){archShown='';if(got.architectures)box.innerHTML='<p class="none">There is no architecture of this project yet. Claude draws it when it works in this project, or when you ask for it.</p>';return}
-  const parts=(Array.isArray(a.parts)?a.parts:[]).filter(p=>p&&p.id),named=id=>(a.diagram.nodes||[]).find(n=>n.id===id)?.label,file=p=>folders.has(project)
-    ?` <a href="#v-${hex(hash(p))}-${esc(project)}${onBranch(picked.get(project))}">${esc(p)}</a>`:` <span>${esc(p)}</span>`;
+  const parts=(Array.isArray(a.parts)?a.parts:[]).filter(p=>p&&p.id),named=id=>(a.diagram.nodes||[]).find(n=>n.id===id)?.label,file=p=>fileLink(project,p);
   const html=`<div class="whole"><p class="say">${esc(a.intro)}</p><div class="draw" data-title="The whole system"></div><p class="told" aria-live="polite" hidden></p>
     <p class="hint">${parts.length?'Tap a box to go to its explanation below. ':''}Updated <time data-t="${+a.updatedAt||0}"></time>.</p></div>`
     +parts.map(p=>{const list=(Array.isArray(p.details)?p.details:[]);
@@ -473,7 +491,7 @@ function tappable(el,svg){                                                      
   svg.removeAttribute('role');el.picked=null;el.nextElementSibling.hidden=true;
   for(const g of svg.querySelectorAll('[data-key]')){const to=partOf(el,g.dataset.key);if(!to&&!g.dataset.more)continue;
     g.classList.add('live');g.tabIndex=0;g.setAttribute('role',to?'link':'button');g.setAttribute('aria-label',g.dataset.title)}
-  if(aim)aim.scrollIntoView({block:'start'})}
+  if(el.closest('#soft'))return showModule(sought);if(aim)aim.scrollIntoView({block:'start'})}
 function tapPart(g){
   const el=g.closest('.draw'),p=place(),told=el.nextElementSibling;
   if(partOf(el,g.dataset.key)){const to=`#a-${p.project}/${encodeURIComponent(g.dataset.key)}`;if(location.hash===to)showPart(true);else location.hash=to;return}
@@ -489,6 +507,33 @@ function showPart(again){                                                       
 for(const t of['wheel','touchmove','keydown','pointerdown'])addEventListener(t,()=>aim=null,{passive:true});
 $('arch').addEventListener('click',e=>{const g=e.target.closest('.live');if(g)return tapPart(g);if(e.target.closest('.name a')?.hash===location.hash)showPart(true)});
 $('arch').addEventListener('keydown',e=>{const g=e.target.closest?.('.live');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tapPart(g)}});
+
+/* ---------- software ---------- */
+/* The code of a project in layers. The module in the address is the chosen one: its lines stay, and its details stand below the schematic */
+let softShown='',sought=false;
+const modules=p=>(softs.get(p)?.layers||[]).flatMap(l=>l.modules||[]);
+function drawSoft(project){
+  const s=softs.get(project),box=$('soft'),all=modules(project);
+  if(!all.length){softShown='';if(got.software)box.innerHTML='<p class="none">There is no software architecture of this project yet. Claude draws it when it works on the code of this project, or when you ask for it.</p>';return}
+  const name=id=>all.find(m=>m.id===id)?.name||id;
+  const html=`<div class="plan"><p class="say">${esc(s.intro)}</p><div class="draw" data-title="The layers of the software"></div><p class="told" aria-live="polite" hidden></p>
+    <p class="hint">An arrow points to what a module uses. Tap a module to see only its lines. <span id="bare" hidden>Lines to what is outside the project show on a wider screen. </span>Updated <time data-t="${+s.updatedAt||0}"></time>.</p></div>`
+    +s.layers.map(l=>`<article class="layer"><h2>${esc(l.title)}</h2>${l.text?`<p class="say">${esc(l.text)}</p>`:''}
+      <dl>${(l.modules||[]).map(m=>`<div><dt><a href="#s-${esc(project)}/${encodeURIComponent(m.id)}">${esc(m.name)}</a></dt><dd>${esc(m.text)}${m.uses?.length?` Uses ${m.uses.map(u=>esc(name(u.to))).join(', ')}.`:''}${m.file?fileLink(project,String(m.file)):''}</dd></div>`).join('')}</dl></article>`).join('');
+  const now=JSON.stringify([html,s]);if(now===softShown)return;softShown=now;                 // the same drawing stays, and with it what is chosen
+  const old=box.querySelector('.draw');if(old)fitted.unobserve(old);
+  box.innerHTML=html;const el=box.querySelector('.draw');el.spec={type:'layers',layers:s.layers};el.innerHTML='<small class="wait">Drawing</small>';fitted.observe(el)}
+function showModule(go){                                                            // brings the drawing in line with the address
+  const p=place(),el=$('soft').querySelector('.draw'),svg=el?.querySelector('svg');sought=false;if(!p.soft||!el)return;if(!svg){sought=go;return}
+  const told=el.nextElementSibling,all=modules(p.project),m=all.find(x=>x.id===p.part),g=m&&[...svg.querySelectorAll('[data-key]')].find(x=>x.dataset.key===m.id);
+  $('bare').hidden=!svg.dataset.bare;el.picked=null;light(el,g);told.hidden=!g;if(!g)return;
+  const name=id=>all.find(x=>x.id===id)?.name||id,line=(what,list)=>list.length?`<span>${what}: ${list.map(([id,why])=>`<b>${esc(name(id))}</b>${why?` (${esc(why)})`:''}`).join(', ')}.</span>`:'';
+  told.innerHTML=`<b>${esc(m.name)}.</b> ${esc(m.text)}${line('Uses',(m.uses||[]).map(u=>[u.to,u.why]))}${line('Used by',all.flatMap(x=>(x.uses||[]).filter(u=>u.to===m.id).map(u=>[x.id,u.why])))}${m.file?fileLink(p.project,String(m.file)):''}`;
+  if(go)g.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function tapModule(g){                                                              // no step in the history for each tap
+  const p=place(),on=p.part!==g.dataset.key;history.replaceState(null,'',`#s-${p.project}${on?'/'+encodeURIComponent(g.dataset.key):''}`);back=location.hash;showModule()}
+$('soft').addEventListener('click',e=>{const g=e.target.closest('.live');if(g)return tapModule(g);if(e.target.closest('dt a')?.hash===location.hash)showModule(true)});
+$('soft').addEventListener('keydown',e=>{const g=e.target.closest?.('.live');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tapModule(g)}});
 
 /* ---------- 3D models ---------- */
 let three;
@@ -839,7 +884,7 @@ addEventListener('keydown',e=>{if(!$('view').open){
 function route(){
   const h=location.hash;
   if(/^#[rt]-/.test(h)){if((h[1]==='t'?got.twins:got.tasks&&got.results)&&!(slides[at]&&address(slides[at])===h))open(h);return}
-  back=h||'#all';shut();render();place().files?showFiles():leaveFiles();showPart()}
+  back=h||'#all';shut();render();place().files?showFiles():leaveFiles();showPart();showModule(place().part!=null)}
 addEventListener('hashchange',route);
 $('older').onclick=()=>{shown=shown===RECENT?1e9:RECENT;render()};
 setInterval(()=>{if(!$('view').open)render()},60e3);
@@ -863,6 +908,7 @@ async function start(){
   on('projects',db.collection('projects').limit(200),v=>projects=new Map(v.map(p=>[p.id,p])));
   on('roadmaps',db.collection('roadmaps').limit(200),v=>roads=new Map(v.map(r=>[r.id,r])));
   on('architectures',db.collection('architectures').limit(200),v=>archs=new Map(v.map(a=>[a.id,a])));
+  on('software',db.collection('software').limit(200),v=>softs=new Map(v.map(a=>[a.id,a])));
   on('twins',db.collection('twins').limit(200),v=>twins=v);
   on('tasks',db.collection('tasks').orderBy('updatedAt','desc').limit(100),v=>tasks=v);
   on('results',db.collection('results').orderBy('createdAt','desc').limit(500),v=>results=v);

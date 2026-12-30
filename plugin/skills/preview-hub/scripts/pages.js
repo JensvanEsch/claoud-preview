@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Turns the texts in a project's docs/hub into the records behind its pages on the Preview hub, and back.
      node pages.js <project folder> --hub <listing> [--hub <listing> …] -o <new folder>
-   A listing is all records of the collection roadmaps, architectures or twins, from db_query as a file. Only the pages
+   A listing is all records of the collection roadmaps, architectures, software or twins, from db_query as a file. Only the pages
    with a listing are handled.
    - A text that the project lacks is made from the record on the hub.
    - A text that differs from the hub is checked and written as a record, ready for db_write_files.
@@ -119,6 +119,60 @@ const architecture = {
   }
 };
 
+/* The code in layers: each ## heading is a layer, from the top one down, and each item in it a module, with what it uses at the end */
+const slug = t => String(t).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const software = {
+  collection: 'software',
+  read(text) {
+    const s = { intro: '', layers: [] }, wait = []; let l = null;
+    for (const b of blocks(text)) {
+      const stray = why => { throw new Bad([`Line ${b.at}: ${why}`]); };
+      if (b.kind === 'h1') continue;
+      if (b.kind === 'h2') s.layers.push(l = { title: b.text, text: '', modules: [] });
+      else if (b.kind === 'text') { if (l?.modules.length) stray('put the text of a layer above its modules.'); const to = l || s, k = l ? 'text' : 'intro'; to[k] = joined(to[k], b.text); }
+      else if (b.kind === 'item' && l) {
+        const d = /^\*\*(.+?)\*\*(?:\s+\(`(.+?)`\))?:\s*(.+)$/.exec(b.text); if (!d) stray('a module is "- **Name** (`path/to/file`): what it does. Uses: Other module (why)". Without a file it stands outside the project.');
+        const [, does, uses] = /^(.*?)(?:(?:^|\s+)Uses:\s*(.+?)\.?)?$/.exec(d[3]), m = { id: slug(d[1]), name: d[1], text: does, ...d[2] && { file: d[2] }, uses: [] };
+        for (const u of uses ? uses.split(/,\s*(?![^(]*\))/) : []) { const [, name, why] = /^(.+?)(?:\s+\((.+)\))?$/.exec(u.trim()); m.uses.push({ to: name, ...why && { why } }); }
+        wait.push([m, b.at]); l.modules.push(m);
+      } else stray(`"${b.text.slice(0, 50)}" does not belong here.`);
+    }
+    const lost = [];
+    for (const [m, at] of wait) for (const u of m.uses) { const to = wait.find(([o]) => o.name === u.to)?.[0]; if (to) u.to = to.id; else lost.push(`Line ${at}: "${m.name}" uses "${u.to}", which is not the name of a module.`); }
+    if (lost.length) throw new Bad(lost);
+    return s;
+  },
+  write(s) {
+    const names = new Map(s.layers.flatMap(l => l.modules).map(m => [m.id, m.name]));
+    return `# Software architecture\n\n${note('The Software Architecture tab')}\n\n${s.intro}\n` + s.layers.map(l => `\n## ${l.title}\n${l.text ? `\n${l.text}\n` : ''}\n${l.modules.map(m =>
+      `- **${m.name}**${m.file ? ` (\`${m.file}\`)` : ''}: ${m.text}${m.uses.length ? ` Uses: ${m.uses.map(u => names.get(u.to) + (u.why ? ` (${u.why})` : '')).join(', ')}.` : ''}`).join('\n')}\n`).join('');
+  },
+  check(s, root) {
+    const bad = [], text = measure(bad, 'Say it shorter.'), all = s.layers.flatMap(l => l.modules), ids = new Set(), touched = new Set(), n = all.reduce((a, m) => a + m.uses.length, 0);
+    text('The intro', s.intro, 240);
+    if (s.layers.length < 2 || s.layers.length > 6) bad.push(`There are ${s.layers.length} layers. Use 2 to 6.`);
+    if (all.length > 16) bad.push(`There are ${all.length} modules, at most 16. Merge files that do one job together.`);
+    if (n > 24) bad.push(`There are ${n} uses, at most 24. Leave out what does not help to understand the whole.`);
+    for (const l of s.layers) {
+      text(`The title of layer "${l.title}"`, l.title, 28); if (l.text) text(`The text of layer "${l.title}"`, l.text, 240);
+      if (!l.modules.length || l.modules.length > 6) bad.push(`Layer "${l.title}" has ${l.modules.length} modules. Use 1 to 6.`);
+    }
+    for (const m of all) {
+      const w = `Module "${m.name}"`; text(`The name of ${w}`, m.name, 22); text(`The text of ${w}`, m.text, 240);
+      if (!m.id) bad.push(`${w} needs a letter or digit in its name.`); else if (ids.has(m.id)) bad.push(`${w} has the same name as another module.`); ids.add(m.id);
+      if (/[,()]/.test(m.name)) bad.push(`${w} may not have a comma or brackets in its name.`);
+      if (new Set(m.uses.map(u => u.to)).size < m.uses.length) bad.push(`${w} names something it uses twice.`);
+      for (const u of m.uses) { if (u.to === m.id) bad.push(`${w} uses itself.`); if (u.why != null) text(`Why ${w} uses "${u.to}"`, u.why, 40); touched.add(m.id).add(u.to); }
+      if (m.file == null) continue;
+      if (/^[/.]|:/.test(m.file)) bad.push(`The file of ${w} must be a path from the project folder, such as "src/main.c".`);
+      else if (root && !fs.existsSync(path.join(root, m.file))) bad.push(`${w} names ${m.file}, which is not on this branch.`);
+    }
+    for (const m of all) if (!touched.has(m.id)) bad.push(`Module "${m.name}" is not connected. Say what it uses or what uses it, or leave it out.`);
+    if (all.length && !all.some(m => m.file)) bad.push('No module names its file.');
+    return bad;
+  }
+};
+
 /* Each twin is a record of its own, so this page is a list. Text below a ### heading is for whoever updates the twin, not for the hub. */
 const stamp = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const twins = {
@@ -151,7 +205,7 @@ const twins = {
     return bad;
   }
 };
-const pages = { roadmap, architecture, twins };
+const pages = { roadmap, architecture, software, twins };
 module.exports = { pages, Bad };
 if (require.main !== module) return;
 
@@ -159,7 +213,7 @@ const fail = t => { console.log(t); process.exit(1); };
 const args = process.argv.slice(2), opt = { '--hub': [], '--replace': [], '-o': [], '--project': [] }, rest = [];
 while (args.length) { const a = args.shift(); if (opt[a]) opt[a].push(args.shift()); else rest.push(a); }
 const [folder] = rest, [out] = opt['-o'];
-if (rest.length !== 1 || !out || !opt['--hub'].length || opt['--replace'].some(p => !pages[p])) { console.error('Usage: node pages.js <project folder> --hub <listing> … -o <new folder> [--replace roadmap|architecture|twins] [--project <id>]'); process.exit(2); }
+if (rest.length !== 1 || !out || !opt['--hub'].length || opt['--replace'].some(p => !pages[p])) { console.error('Usage: node pages.js <project folder> --hub <listing> … -o <new folder> [--replace roadmap|architecture|software|twins] [--project <id>]'); process.exit(2); }
 const git = (...a) => { try { return execFileSync('git', ['-C', folder, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e8 }); } catch { return null; } };
 const root = git('rev-parse', '--show-toplevel')?.trim(); if (!root) fail(`${folder}: not a git repository`);
 const to = path.resolve(out); if (fs.existsSync(to) && fs.readdirSync(to).length) fail(`${to}: not empty`);
@@ -168,8 +222,8 @@ const origin = /github\.com[:/][\w.-]+\/([\w.-]+?)(?:\.git)?\/?$/.exec((git('rem
 const project = opt['--project'][0] || (origin ? origin[1] : path.basename(root)).toLowerCase();
 
 const listings = opt['--hub'].map(f => { const t = fs.readFileSync(f, 'utf8').trim(); return t.startsWith('[') ? JSON.parse(t) : t.split('\n').filter(l => l.trim()).map(l => JSON.parse(l)); }), records = listings.flat();
-const kindOf = d => d.stages ? 'roadmap' : d.parts ? 'architecture' : d.artifact && !d.kind ? 'twins' : null;
-const hub = { roadmap: [], architecture: [], twins: [] };
+const kindOf = d => d.stages ? 'roadmap' : d.layers ? 'software' : d.parts ? 'architecture' : d.artifact && !d.kind ? 'twins' : null;
+const hub = { roadmap: [], architecture: [], software: [], twins: [] };
 for (const r of records) { const k = kindOf(r.data); if (k && (k === 'twins' ? r.data.project : r.id) === project) hub[k].push(r); }
 const listed = new Set(records.map(r => kindOf(r.data))), empty = listings.some(l => !l.length);  // the records tell which collection a listing is; an empty one could be any
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));

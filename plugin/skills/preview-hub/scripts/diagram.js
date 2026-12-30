@@ -111,8 +111,8 @@ const write = (b, x, y, anchor, color) => el('g', {}, ...b.lines.map((l, i) => {
 const badge = (state, x, y) => { const s = STATES[state]; return el('g', { transform: `translate(${x} ${y})`, stroke: s.edge, 'stroke-width': s.half ? 1.8 : 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
   el('path', { d: s.mark, fill: 'none' }), s.half ? el('path', { d: s.half, fill: s.edge }) : null); };
 const box = (x, y, w, h, state) => el('rect', { x, y, width: w, height: h, rx: 8, fill: state ? STATES[state].fill : '#fff', stroke: state ? STATES[state].edge : INK, 'stroke-width': 1.6, 'stroke-dasharray': state && STATES[state].dash });
-function arrow(points, faded) {
-  const p = points.filter((a, i) => !i || a.x !== points[i - 1].x || a.y !== points[i - 1].y), color = faded ? FAINT : INK;
+function arrow(points, faded, tint) {
+  const p = points.filter((a, i) => !i || a.x !== points[i - 1].x || a.y !== points[i - 1].y), color = tint || (faded ? FAINT : INK);
   const z = p[p.length - 1], y = p[p.length - 2], L = Math.hypot(z.x - y.x, z.y - y.y) || 1, ux = (z.x - y.x) / L, uy = (z.y - y.y) / L;
   let d = `M${p[0].x} ${p[0].y}`;
   for (let i = 1; i < p.length - 1; i++) {                                       // rounded corners
@@ -238,6 +238,51 @@ function timing(spec, W) {
   return { g, w: W, h: y - 6 };
 }
 
+/* Software in layers: each layer a band over the full width, its modules in rows, and a line from each module to what it uses.
+   ELK places and connects the modules, with one partition per row; the space for the titles is put in afterwards.
+   `bare` leaves out the lines to what is outside the project, for a narrow screen; a tap still finds those modules */
+async function layers(spec, opt, per, most, W, roomy, bare) {
+  const NAME = { size: 15, line: 19, weight: 600 }, list = spec.layers || [], blocks = new Map(), rows = [], links = [], hidden = [], PAD = 12, own = new Set(list.flatMap(l => l.modules || []).filter(m => m.file).map(m => m.id));
+  for (const l of list) for (const m of l.modules || []) (m.uses || []).forEach((u, i) => (bare && !own.has(u.to) ? hidden : links).push([m.id, u.to, i]));
+  for (const [k, l] of list.entries()) {
+    const own = l.modules || [], inside = new Set(own.map(m => m.id)), depth = new Map(), deep = (m, seen) => {        // what a layer uses itself comes below its user
+      if (depth.has(m.id)) return depth.get(m.id); if (seen.has(m.id)) return 0;
+      const d = Math.max(0, ...own.filter(o => inside.has(m.id) && (o.uses || []).some(u => u.to === m.id)).map(o => deep(o, new Set([...seen, m.id])) + 1)); depth.set(m.id, d); return d; };
+    const order = own.map((m, i) => [m, deep(m, new Set()), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]), n = Math.ceil(order.length / per);
+    for (let r = 0, at = 0; r < n; r++) { const size = Math.ceil((order.length - at) / (n - r)); for (const m of order.slice(at, at += size)) rows.push([m, k, k * 100 + r]); }
+  }
+  for (const [m] of rows) {
+    const label = wrap(m.name, NAME, most), base = String(m.file || '').replace(/\/$/, '').split('/').pop(), note = base && base !== m.name ? wrap(base, SMALL, most + 24) : null;
+    blocks.set(m.id, { label, note, w: Math.max(84, label.w + 22, (note?.w || 0) + 18), h: label.h + (note ? note.h + 1 : 0) + 16 });
+  }
+  const tall = Math.max(...[...blocks.values()].map(b => b.h));       // lines may only run together when they end at the same module
+  const out = await opt.elk.layout({ id: 'root', layoutOptions: {
+    'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.edgeRouting': 'ORTHOGONAL', 'elk.partitioning.activate': 'true', 'elk.padding': `[top=${PAD},left=${PAD},bottom=${PAD},right=${PAD}]`, 'elk.separateConnectedComponents': 'false',
+    'elk.spacing.nodeNode': roomy ? 44 : 14, 'elk.layered.spacing.nodeNodeBetweenLayers': 22, 'elk.spacing.edgeNode': roomy ? 18 : 8, 'elk.spacing.edgeEdge': roomy ? 14 : 7, 'elk.layered.spacing.edgeNodeBetweenLayers': 12, 'elk.layered.spacing.edgeEdgeBetweenLayers': 7,
+    'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF', 'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED', 'elk.layered.thoroughness': '30' },
+  children: rows.map(([m, , row]) => ({ id: m.id, width: blocks.get(m.id).w, height: tall, layoutOptions: { 'elk.partitioning.partition': String(row), 'elk.portConstraints': 'FIXED_SIDE' },
+    ports: [{ id: m.id + ' in', layoutOptions: { 'elk.port.side': 'NORTH' } }, ...(m.uses || []).map((u, i) => ({ id: m.id + ' ' + i, layoutOptions: { 'elk.port.side': 'SOUTH' } }))] })),
+  edges: links.map(([a, b, n], i) => ({ id: 'e' + i, sources: [a + ' ' + n], targets: [b + ' in'] })) });
+  const at = new Map(out.children.map(c => [c.id, c])), bands = list.map((l, k) => { const own = rows.filter(r => r[1] === k).map(r => at.get(r[0].id)); return { l, top: Math.min(...own.map(c => c.y)), end: Math.max(...own.map(c => c.y + c.height)) }; });
+  const HEAD = 30, room = Math.max(W, out.width), dx = (room - out.width) / 2, move = y => y + bands.filter(b => y >= b.top - .5).length * HEAD;
+  const paths = (out.edges || []).map(e => { const s = e.sections[0]; return [s.startPoint, ...(s.bendPoints || []), s.endPoint].map(q => ({ x: q.x + dx, y: move(q.y) })); });
+  const under = el('g', {}), lines = el('g', {}), names = el('g', {}), over = el('g', {});
+  for (const b of bands) {
+    const y = move(b.top) - HEAD, t = wrap(b.l.title, { ...SMALL, weight: 600 }, 999), clear = x => !paths.some(p => p.some((q, i) => i && Math.min(q.x, p[i - 1].x) < x + t.w + 6 && Math.max(q.x, p[i - 1].x) > x - 6 && Math.min(q.y, p[i - 1].y) < y + 22 && Math.max(q.y, p[i - 1].y) > y));
+    let x = 12; for (let c = 12; c + t.w < room - 8; c += 6) if (clear(c)) { x = c; break; }                              // from the left, the first place without a line through it
+    under.append(el('rect', { x: 0, y: y - 3, width: room, height: move(b.end - 1) - y + 14, rx: 10, fill: AREA }));
+    names.append(el('rect', { x: x - 4, y: y + 3, width: t.w + 8, height: 19, fill: AREA }), write(t, x, y + 3, 'start', SOFT));
+  }
+  (out.edges || []).forEach((e, i) => { const [a, b] = links[+e.id.slice(1)], g = arrow(paths[i], false, own.has(b) ? null : FAINT); g.setAttribute('data-ends', a + ' ' + b); lines.append(g); });
+  for (const [a, b] of hidden) lines.append(el('g', { 'data-ends': a + ' ' + b }));
+  for (const [m] of rows) {
+    const b = blocks.get(m.id), c = at.get(m.id), x = c.x + dx, y = move(c.y), top = y + (tall - b.label.h - (b.note ? b.note.h + 1 : 0)) / 2, r = box(x, y, b.w, tall);
+    if (!m.file) { r.setAttribute('fill', PAPER); r.setAttribute('stroke', FAINT); }                                    // not in the project itself
+    over.append(tap(el('g', {}, r, write(b.label, x + b.w / 2, top, 'middle'), b.note ? write(b.note, x + b.w / 2, top + b.label.h + 1, 'middle', SOFT) : null), m.name, m.text, m.id));
+  }
+  return { g: el('g', {}, under, lines, names, over), w: Math.ceil(room), h: Math.ceil(move(bands[bands.length - 1].end) + 12), bare: hidden.length > 0 };
+}
+
 /* Fits the diagram to a width. A flow is laid out in several ways, and the one with the largest text on this screen wins */
 async function draw(spec, opt) {
   try { await Promise.all([600, 500, 400].map(w => document.fonts.load(`${w} 16px Inter`))); } catch { /* the fallback font will do */ }
@@ -247,6 +292,12 @@ async function draw(spec, opt) {
     const r = await flow(spec, opt, dir, most), fits = W / r.w, tall = r.h + (used.size && !(wide && dir === 'DOWN') ? 64 : 0), s = Math.min(zoom, fits, Math.max(H / tall, Math.min(fits, least)));
     const score = s * Math.min(1, H / (tall * s)) ** .5 * (most === 170 ? 1.03 : 1) * (dir === 'RIGHT' ? 1.1 : 1) * (s < .78 ? .3 : 1);   // rather scroll than small text
     if (!best || score > best.score) best = { ...r, s, score, dir };
+  } else if (spec.type === 'layers') {
+    for (const bare of wide ? [false] : [false, true]) for (const per of wide ? [5, 4, 3] : [3, 2]) for (const most of [150, 110, 84]) {
+      if (bare && best.s * SMALL.size >= 11.5 && !best.bare) break;                  // every line fits
+      const r = await layers(spec, opt, per, most, W, wide, bare), s = Math.min(1, W / r.w), score = s * (r.h * s > 1000 ? .9 : 1) + per * .02 + most * .0002;
+      if (!best || score > best.score) best = { ...r, s, score };
+    }
   } else {
     const make = spec.type === 'sequence' ? sequence : timing; best = { ...make(spec, Math.min(W, 640)), s: 1 };
     best.s = Math.min(zoom, Math.max(1, Math.min(W / best.w, H / (best.h + 40))));
@@ -259,7 +310,7 @@ async function draw(spec, opt) {
   if (key.h) key.g.setAttribute('transform', `translate(2 ${best.h + 18})`);
   if (!side) best.g.setAttribute('transform', `translate(${(w - best.w) / 2} 0)`);
   const svg = el('svg', { viewBox: `-2 -2 ${w + 4} ${h + 4}`, width: Math.round((w + 4) * best.s), height: Math.round((h + 4) * best.s), role: 'img', 'font-family': FAMILY }, best.g, side ? side.g : key.g);
-  return { svg, width: (w + 4) * best.s, height: (h + 4) * best.s, text: SMALL.size * best.s };
+  return { svg, width: (w + 4) * best.s, height: (h + 4) * best.s, text: SMALL.size * best.s, bare: !!best.bare };
 }
 
 const api = { check, draw, STATES: Object.keys(STATES) };
