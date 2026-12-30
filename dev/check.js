@@ -1,6 +1,6 @@
 // Opens hub/index.html against invented data and saves screenshots, so the page can be checked before publishing.
 //   node dev/check.js <folder with blob files> <node_modules folder> <output folder>
-// ONLY=phone,files checks one screen and one part: screens phone, laptop, phone-dark; parts results, diagrams, files, apps, twins, roadmap.
+// ONLY=phone,files checks one screen and one part: screens phone, laptop, phone-dark; parts results, diagrams, files, branches, architecture, apps, twins, roadmap.
 // The diagrams are drawn by the same diagram.js that is published next to the page.
 // Blob files used by the data below: img1 (PNG), svg1 (SVG), model1 (mesh2json.py output).
 // node_modules holds the libraries the page loads: elkjs@0.11.1, three@0.147.0, marked@12.0.2, dompurify@3.5.0,
@@ -13,7 +13,7 @@ const [blobs, libraries, out] = process.argv.slice(2);
 const { check: problems } = require('../plugin/skills/preview-hub/scripts/diagram.js');
 const TYPES = { img1: 'image/png', svg1: 'image/svg+xml', model1: 'application/json' };
 
-/* An invented project folder and two copies of it: the second after one file changed */
+/* An invented project folder and copies of it: two of main, the second after one file changed, and one of another branch */
 function sampleFolder() {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-check-')), root = path.join(work, 'arm'), copies = {};
   const put = (name, data) => { fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); fs.writeFileSync(path.join(root, name), data); };
@@ -35,18 +35,26 @@ function sampleFolder() {
   put('.env', 'PASSWORD=hunter2hunter2\n'); put('.env.example', 'PASSWORD=\n'); put('src/key.txt', '-----BEGIN RSA' + ' PRIVATE KEY-----\nabc\n');
   put('.gitignore', 'build/\n'); put('build/out.bin', 'ignored'); fs.symlinkSync('/etc/passwd', path.join(root, 'link.txt'));
   for (let i = 0; i < 40; i++) put(`data/runs/run${i}.txt`, `run ${i}\n`);
-  git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'x'); git('remote', 'add', 'origin', 'https://user:secret-token@github.com/sample/arm.git');
-  const copy = (name, old) => {
-    const to = path.join(work, name), args = [path.join(__dirname, '../plugin/skills/preview-hub/scripts/copy_folder.py'), root, '-o', to];
-    if (old) { fs.writeFileSync(path.join(work, 'old.json'), JSON.stringify(old)); args.push('--old', path.join(work, 'old.json')); }
-    const said = String(execFileSync('python3', args)), record = JSON.parse(/^\{$[\s\S]*?^\}$/m.exec(said)[0]);
+  const commit = days => { git('add', '.'); execFileSync('git', ['-C', root, '-c', 'user.name=x', '-c', 'user.email=x@example.com', 'commit', '-qm', 'x'], { env: { ...process.env, GIT_COMMITTER_DATE: new Date(Date.now() - days * 864e5).toISOString() } }); };
+  git('init', '-q', '-b', 'main'); commit(2); git('remote', 'add', 'origin', 'https://user:secret-token@github.com/sample/arm.git');
+  git('checkout', '-q', '-b', 'feature/grip'); const cpp = 'src/firmware/motor/main.cpp', first = fs.readFileSync(path.join(root, cpp));
+  put(cpp, 'int main() { return 7; }\n'); put('src/firmware/motor/grip.h', '#pragma once\n'); put('grip/.env', 'PASSWORD=hunter2hunter2\n'); commit(1 / 8); git('checkout', '-q', 'main');
+  let runs = 0;
+  const copy = (name, hub, ...more) => {
+    const to = path.join(work, name), args = [path.join(__dirname, '../plugin/skills/preview-hub/scripts/copy_folder.py'), root, '-o', to, ...more];
+    if (hub) { const f = path.join(work, `hub${runs++}.txt`); fs.writeFileSync(f, hub.map(r => JSON.stringify({ notice: 'x', ...r })).join('\n')); args.push('--hub', f); }
+    const said = String(execFileSync('python3', args)), ops = JSON.parse(/^\[$[\s\S]*?^\]$/m.exec(said)[0]), record = ops[0].data;
     for (const f of fs.readdirSync(to)) { const id = name + '-' + f.replace('.json', ''); copies[id] = fs.readFileSync(path.join(to, f)); }
-    record.index = name + '-index'; record.packs = { ...(old || {}).packs, ...record.packs };
-    for (const [k, v] of Object.entries(record.packs)) if (v.__delete__) delete record.packs[k]; else if (v.startsWith('<')) record.packs[k] = name + '-' + k;
-    return { record, said, files: fs.readdirSync(to).length };
+    record.index = name + '-index'; for (const [k, v] of Object.entries(record.packs)) if (v.startsWith('<')) record.packs[k] = name + '-' + k;
+    return { record, ops, said, files: fs.readdirSync(to).length };
   };
-  const one = copy('one'); put('src/firmware/motor/main.cpp', 'int main() { return 1; }\n'); const two = copy('two', one.record);
-  fs.rmSync(work, { recursive: true }); return { copies, one, two };
+  const one = copy('one'), grip = copy('grip', [{ id: 'arm--main', version: 2, data: one.record }], '--branch', 'feature/grip'), alone = copy('alone', null, '--branch', 'feature/grip');
+  put(cpp, 'int main() { return 1; }\n'); const { project, changedAt, ...before } = one.record, two = copy('two', [{ id: 'arm', version: 3, data: before }, { id: 'other', version: 1, data: before }]);
+  const old = (n, more) => ({ id: 'arm--old-' + n, version: n, data: { project: 'arm', branch: 'old/' + n, commit: 'fffffff', index: 'old' + n, packs: { k: 'pack' + n }, copiedAt: n, ...more } });
+  const full = copy('full', [old(1, { changed: 2 }), old(2), old(3), old(4), old(5), { id: 'arm--main', version: 9, data: two.record }]);
+  put(cpp, first); git('merge', '-q', '--no-edit', 'feature/grip');
+  const hub = [{ id: 'arm--main', version: 4, data: one.record }, { id: 'arm--feature-grip', version: 5, data: grip.record }], merged = copy('merged', hub), kept = copy('kept', [hub[0], { ...hub[1], data: { ...grip.record, changed: 1 } }]);
+  fs.rmSync(work, { recursive: true }); return { copies, one, two, grip, alone, full, merged, kept };
 }
 
 function mock(copy) {
@@ -57,8 +65,18 @@ function mock(copy) {
   const sequence = { type: 'sequence', who: [{ id: 'a', label: 'Panel' }, { id: 'b', label: 'Control board' }, { id: 'c', label: 'Motor' }], steps: [{ from: 'a', to: 'b', text: 'Start' }, { from: 'b', to: 'c', text: 'Turn slowly at first', more: 'Ramps up in 2 s.' }, { wait: '2 s' }, { at: 'c', text: 'Full speed' }] };
   const timing = { type: 'timing', lanes: [{ label: 'Motor', parts: [{ w: 1 }, { w: 1, on: true, text: '200 ms' }, { w: 6, text: '65 s' }, { w: 1, on: true, text: '200 ms' }, { w: 1 }] }] };
   const data = {
-    folders: { alpha: { ...copy, copiedAt: now - 3 * min } },
+    folders: { alpha: { ...copy, project: undefined, changedAt: undefined, copiedAt: now - 3 * min } },   // as older sessions write it
     projects: { alpha: { name: 'Sample arm' }, beta: { name: 'Sample shop' }, gamma: { name: 'Sample generator' }, delta: { name: 'Sample lamp' }, epsilon: { name: 'Sample motor' }, zeta: { name: 'Sample robot' } },
+    architectures: {
+      alpha: { intro: 'You choose a drink and the arm <b>pours</b> it.', updatedAt: now - 20 * min,
+        diagram: { type: 'flow', nodes: [{ id: 'you', label: 'You', more: 'Anyone who is thirsty.' }, { id: 'panel', label: 'Asks what you want' }, { id: 'plan', label: 'Plans the movement' }, { id: 'motors', label: 'Turns the joints' }, { id: 'cup', label: 'Cup' }],
+          links: [{ from: 'you', to: 'panel', label: 'tap' }, { from: 'panel', to: 'plan', label: 'drink' }, { from: 'plan', to: 'motors', label: 'angles' }, { from: 'motors', to: 'cup', label: 'pours' }] },
+        parts: [
+          { id: 'panel', text: 'A small screen with three buttons.', details: [{ name: 'Buttons', text: 'Read every 5 ms, & only <i>once</i>.', file: 'src/firmware/motor/main.cpp' }, { name: 'Screen', text: 'Shows the drink that was chosen.' }] },
+          { id: 'plan', title: 'Plans the movement of the arm', text: 'It turns a place in the kitchen into angles of the joints.', details: [{ name: 'Speed', text: 'At most 30 degrees a second, slower near the cup.', file: 'gone/plan.py' }],
+            diagram: { type: 'flow', nodes: [{ id: 'place', label: 'Finds the cup', more: 'With the camera above the table.' }, { id: 'path', label: 'Chooses a path' }, { id: 'angles', label: 'Works out the angles', more: 'Inverse kinematics, 50 times a second.' }], links: [{ from: 'place', to: 'path', label: 'place' }, { from: 'path', to: 'angles', label: 'points' }] } },
+          { id: 'motors', text: 'Three motors, one per joint.', diagram: { type: 'timing', lanes: [{ label: 'Shoulder', parts: [{ w: 1 }, { w: 2, on: true, text: '2 s' }] }, { label: 'Elbow', parts: [{ w: 2 }, { w: 1, on: true, text: '1 s' }] }] } }] },
+    },
     roadmaps: {
       alpha: { goal: 'An arm that <i>pours</i> tea by itself', updatedAt: now - 60 * min, stages: [{ title: 'Design the shoulder', state: 'done', note: 'Printed and measured.' }, { title: 'Move it on a computer', state: 'done' }, { title: 'Build the first arm', state: 'now', note: 'The bracket is being checked. Then print it.' }, { title: 'Teach it a <b>movement</b>', state: 'next', note: 'Needs the first arm.' }, { title: 'Pour water', state: 'next' }] },
       gamma: { goal: 'Power for the shed', updatedAt: now, stages: [{ title: 'Choose the magnets', state: 'done' }, { title: 'Wind the coils', state: 'now', note: 'Three of nine are ready.' }, { title: 'Find a mast', state: 'now' }, { title: 'Put it up', state: 'later' }] },
@@ -135,6 +153,16 @@ function mock(copy) {
   const check = (name, ok) => { console.log((ok ? 'ok    ' : 'FAIL  ') + name); if (!ok) failed++; };
   check('copy: keeps passwords, keys, ignored files and the address of origin out', !/hunter2|BEGIN RSA|ignored|secret-token|root:/.test(all) && /may hold a password/.test(sample.one.said) && !/build\/out/.test(all));
   check('copy: a second copy brings only what changed', sample.two.files === 2 && Object.keys(sample.two.record.packs).length === Object.keys(sample.one.record.packs).length && /delete these files/.test(sample.two.said) && sample.two.record.changed === 1);
+  const rules = fs.readFileSync(path.join(__dirname, '../plugin/skills/preview-hub/SKILL.md'), 'utf8'), example = JSON.parse(/```json\n(\{"intro"[\s\S]*?)\n```/.exec(rules)[1]);
+  const drawn = a => { const f = path.join(os.tmpdir(), `hub-architecture-${process.pid}.json`); fs.writeFileSync(f, JSON.stringify(a)); try { return String(execFileSync('node', [path.join(__dirname, '../plugin/skills/preview-hub/scripts/draw.js'), f], { stdio: 'pipe' })); } catch (e) { return String(e.stdout); } finally { fs.rmSync(f); } };
+  check('architecture: the example in the rules passes', /content is fine/.test(drawn(example)));
+  check('architecture: refuses a part that is not a box, and one that goes no deeper', /not a box in the first diagram/.test(drawn({ ...example, parts: [{ ...example.parts[0], id: 'x' }] })) && /goes no deeper/.test(drawn({ ...example, parts: [{ id: 'valve', text: 'It opens.' }] })));
+  const { grip, alone, full, merged, kept } = sample, gone = x => x.ops.slice(1).map(o => o.path + ' ' + o.ifVersion).join();
+  check('branches: another branch is copied without checking it out', grip.record.branch === 'feature/grip' && grip.ops[0].path === 'folders/arm--feature-grip' && grip.record.changed === 0 && /return 7/.test(all) && /grip\/\.env \(may hold a password/.test(grip.said) && grip.record.changedAt > sample.one.record.changedAt);
+  check('branches: it asks for main when the hub has none, or an older one', /no copy of main/.test(alone.said) && !/copy of main\./.test(grip.said) && !/copy of main\./.test(sample.one.said));
+  check('branches: a record of the old form moves to its new name', sample.two.ops[0].path === 'folders/arm--main' && !sample.two.ops[0].ifVersion && gone(sample.two) === 'folders/arm 3');
+  check('branches: main takes a merged branch away, but never one with work that was not committed', gone(merged) === 'folders/arm--feature-grip 5' && merged.ops[0].ifVersion === 4 && merged.said.includes('grip-index') && gone(kept) === '');
+  check('branches: at most five, the oldest goes first', gone(full) === 'folders/arm--old-2 2' && /pack2/.test(full.said) && !/pack1|pack3/.test(full.said));
   const good = { type: 'flow', nodes: [{ id: 'a', label: 'Panel' }, { id: 'b', label: 'Motor' }], links: [{ from: 'a', to: 'b', label: 'speed' }] }, ten = Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, label: 'Part ' + i }));
   check('diagram: a short one passes', !problems(good).length);
   for (const [what, bad, says] of [['code names', { ...good, nodes: [good.nodes[0], { id: 'b', label: 'motor_drive()' }] }, /code name/], ['long labels', { ...good, nodes: [good.nodes[0], { id: 'b', label: 'The motor that turns the whole arm' }] }, /at most 24/],
@@ -142,7 +170,7 @@ function mock(copy) {
     check('diagram: refuses ' + what, says.test(problems(bad).join()));
   const screens = [['phone', { width: 390, height: 844 }, 'light'], ['laptop', { width: 1280, height: 800 }, 'light'], ['phone-dark', { width: 390, height: 844 }, 'dark']];
   // each screen is checked in parts at the same time, each in a page of its own
-  await Promise.all(screens.flatMap(s => ['results', 'diagrams', 'files', 'apps', 'twins', 'roadmap'].map(part => [...s, part])).filter(s => (process.env.ONLY || '').split(',').filter(Boolean).every(o => o === s[0] || o === s[3])).map(async ([name, view, scheme, part]) => {
+  await Promise.all(screens.flatMap(s => ['results', 'diagrams', 'files', 'apps', 'twins', 'roadmap', 'branches', 'architecture'].map(part => [...s, part])).filter(s => (process.env.ONLY || '').split(',').filter(Boolean).every(o => o === s[0] || o === s[3])).map(async ([name, view, scheme, part]) => {
     const page = await browser.newPage({ viewport: view, colorScheme: scheme, hasTouch: name !== "laptop", deviceScaleFactor: +process.env.SCALE || 1 });
     page.setDefaultTimeout(10000);
     const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => { errors.push('dialog'); d.dismiss(); });
@@ -257,13 +285,74 @@ function mock(copy) {
     await toList(); await page.fill('#find', 'nothing-like-this'); check(name + ': no match says so', /No file has that name/.test(await text('#tree'))); await page.fill('#find', '');
     if (!(await page.isVisible('#tree a:has-text("main.cpp")'))) await page.click('#tree button:has-text("firmware/motor")');
     await page.click('#tree a:has-text("main.cpp")'); await page.waitForTimeout(300);
-    await page.evaluate(r => { mockData.folders.alpha = { ...r, copiedAt: Date.now() }; mockSend(); }, sample.two.record); await page.waitForTimeout(500);
+    await page.evaluate(r => { mockData.folders.alpha = { ...r, project: 'alpha', copiedAt: Date.now() }; mockSend(); }, sample.two.record); await page.waitForTimeout(500);
     check(name + ': a newer copy updates the open file', /return 1/.test(await page.locator('.src').innerText()) && /1 file was not committed/.test(await page.locator('#about').textContent()));
     await page.reload(); await page.waitForSelector('.src'); check(name + ': the address opens the file again', await text('#file h2') === 'main.cpp');
     await page.goto('http://hub.test/#v-00000000-alpha'); await page.waitForTimeout(400); check(name + ': a file that is gone says so', /not in the newest copy/.test(await text(file)));
     await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(250); check(name + ': a project without a copy says so', /no copy of this folder yet/.test(await text('#tree')) && !(await page.isVisible('#find'))); await shot('nofiles');
     await page.click('#pages a:has-text("Tasks")'); await page.waitForTimeout(200); check(name + ': back to its tasks', await page.locator('.story').count() === 2 && !(await page.isVisible('#files')));
     await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200);
+    }
+
+    /* Branches of one project */
+    if (part === 'branches') {
+    const phone = name !== 'laptop', pickBox = page.locator('#branch'), fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), hashNow = () => page.evaluate(() => location.hash);
+    const code = async () => { await page.click('#tree a:has-text("main.cpp")'); await page.waitForSelector('.src'); await page.waitForTimeout(200); return text('.src'); };
+    await page.evaluate(([main, grip]) => { const now = Date.now(), min = 6e4; mockData.folders = { alpha: { ...mockData.folders.alpha, copiedAt: now - 300 * min }, 'alpha--main': { ...main, project: 'alpha', copiedAt: now - 3 * min }, 'alpha--feature-grip': { ...grip, project: 'alpha', copiedAt: now - 40 * min } }; mockSend(); }, [sample.one.record, sample.grip.record]);
+    await page.click('.lead a:has-text("Browse the files")'); await page.waitForSelector('#tree button.row'); await page.waitForTimeout(600); await shot('branches');
+    check(name + ': a menu with each branch once, main first', (await pickBox.locator('option').allInnerTexts()).join() === 'main,feature/grip' && await pickBox.isVisible() && (await pickBox.boundingBox()).height >= 44 && await fits());
+    check(name + ': it opens on the branch that changed last', await pickBox.inputValue() === 'feature/grip' && /^Last change 3 h ago, copied 40 min ago\./.test(await text('#about')));
+    await page.click('#tree button:has-text("src")'); await page.click('#tree button:has-text("firmware/motor")');
+    check(name + ': with the files of that branch', await page.locator('#tree a:has-text("grip.h")').isVisible() && /return 7/.test(await code()));
+    if (phone) { await page.goBack(); await page.waitForTimeout(250); }
+    await pickBox.selectOption('main'); await page.waitForTimeout(500); await shot('branch-main');
+    check(name + ': choosing main shows main, with the same folders open', await page.locator('#tree a:has-text("pins.h")').isVisible() && await page.locator('#tree a:has-text("grip.h")').count() === 0 && /\/main$/.test(await hashNow()) && /copied 3 min ago/.test(await text('#about')));
+    if (!phone) check(name + ': and the same file, as it is there', /return 0/.test(await text('.src')) && await text('#file h2') === 'main.cpp');
+    check(name + ': a file opens from the chosen branch', /return 0/.test(await code()) && /^#v-[0-9a-f]{8}-alpha\/main$/.test(await hashNow()));
+    await page.reload(); await page.waitForSelector('.src'); await page.evaluate(([main, grip]) => { mockData.folders = { 'alpha--main': { ...main, project: 'alpha' }, 'alpha--feature-grip': { ...grip, project: 'alpha' } }; mockSend(); }, [sample.one.record, sample.grip.record]); await page.waitForTimeout(400);
+    check(name + ': after a reload it is still main', /return 0/.test(await text('.src')) && await page.evaluate(() => document.getElementById('branch').value) === 'main');
+    if (phone) { await page.click('.toall'); await page.waitForTimeout(200); }
+    await pickBox.selectOption('feature/grip'); await page.waitForTimeout(400); await page.goBack(); await page.waitForTimeout(400); check(name + ': Back returns to the branch before', await page.evaluate(() => document.getElementById('branch').value) === 'main');
+    await page.goto('http://hub.test/#p-alpha'); await page.waitForTimeout(200); await page.click('#pages a:has-text("Files")'); await page.waitForTimeout(400); check(name + ': the choice stays when you come back to Files', await pickBox.inputValue() === 'feature/grip');
+    await page.click('#tree a:has-text("grip.h")'); await page.waitForSelector('.src'); const at = await hashNow();
+    await page.evaluate(h => { location.hash = h.replace(/\/.*/, '/main'); }, at); await page.waitForTimeout(400); check(name + ': a file that is not on a branch says so', /not on branch main/.test(await text('#file')));
+    await page.evaluate(() => { location.hash = '#f-alpha/feature%2Fgone'; }); await page.waitForTimeout(400); check(name + ': a branch without a copy says so and shows another', /^Branch feature\/gone has no copy here any more, so this is /.test(await text('#about')) && await page.locator('#tree button:has-text("src")').isVisible());
+    await page.evaluate(() => { const c = mockData.folders, long = 'claude/a-branch-with-a-name-that-is-far-too-long-for-a-phone'; c.x = { ...c['alpha--main'], branch: long, copiedAt: Date.now(), changedAt: Date.now() }; mockSend(); location.hash = '#f-alpha/' + encodeURIComponent(long); }); await page.waitForTimeout(400); await shot('branch-long');
+    check(name + ': a long name fits', await fits() && (await pickBox.locator('option').allInnerTexts())[0] === 'main');
+    await page.goto('http://hub.test/#p-beta'); await page.goto('http://hub.test/#f-alpha'); await page.waitForTimeout(400); const was = await pickBox.inputValue();
+    await page.evaluate(() => { mockData.folders['alpha--main'].changedAt = Date.now() + 1e6; mockSend(); }); await page.waitForTimeout(300); check(name + ': news from another branch does not take you away', was !== 'main' && await pickBox.inputValue() === was);
+    await page.evaluate(() => { mockData.folders = { m: mockData.folders['alpha--main'] }; mockSend(); }); await page.waitForTimeout(400); check(name + ': one branch needs no menu', !(await pickBox.isVisible()) && /^Branch main, copied/.test(await text('#about')));
+    await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200);
+    }
+
+    /* Architecture: the whole system first, then its parts */
+    if (part === 'architecture') {
+    const phone = name !== 'laptop', fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), node = (scope, t) => page.locator(`${scope} [data-key]`, { hasText: t }).first(), top = s => page.locator(s).first().evaluate(e => e.getBoundingClientRect().top),
+      reached = s => page.locator(s).evaluate(e => Math.abs(e.getBoundingClientRect().top) < 30 || scrollY + innerHeight > document.documentElement.scrollHeight - 2 && e.getBoundingClientRect().top < innerHeight / 2);
+    await page.click('#projects a:has-text("Sample arm")'); await page.waitForTimeout(200);
+    const tabs = page.locator('#pages a'); check(name + ': the tabs, in one row', (await tabs.allInnerTexts()).slice(0, 3).join() === 'Tasks,Architecture,Files' && new Set(await tabs.evaluateAll(a => a.slice(0, 3).map(e => e.offsetTop))).size === 1 && await fits());
+    await page.evaluate(() => { const own = Object.entries(mockData.twins).filter(([, t]) => t.project === 'alpha').map(([k]) => k); own.slice(1).forEach(k => delete mockData.twins[k]); mockSend(); }); await page.waitForTimeout(200);
+    check(name + ': also with a digital twin', (await tabs.count()) === 4 && new Set(await tabs.evaluateAll(a => a.map(e => e.offsetTop))).size === 1 && await fits());
+    await page.click('#pages a:has-text("Architecture")'); await page.waitForFunction(() => document.querySelectorAll('#arch .draw svg').length === 3); await page.waitForTimeout(300); await shot('arch'); await page.screenshot({ path: path.join(out, `${name}-arch-all.png`), fullPage: true });
+    check(name + ': the whole system on top, without tasks or roadmap', await page.locator('#arch .whole svg [data-key]').count() === 5 && await top('.whole svg') < 420 && !(await page.isVisible('#main')) && !(await page.isVisible('#road')) && await tabs.nth(1).getAttribute('aria-current') === 'true');
+    check(name + ': below it each part, then its details', (await page.locator('.part h2').allInnerTexts()).join('|') === 'Asks what you want|Plans the movement of the arm|Turns the joints' && await page.locator('.part').nth(1).evaluate(p => p.querySelector('.say').getBoundingClientRect().top < p.querySelector('dl').getBoundingClientRect().top) && (await top('.whole')) < (await top('.part')));
+    check(name + ': readable and not wider than the screen', await fits() && await page.evaluate(() => [...document.querySelectorAll('#arch svg text')].every(t => t.getBoundingClientRect().height >= 14) && [...document.querySelectorAll('#arch svg')].every(s => s.getBoundingClientRect().right <= innerWidth)));
+    check(name + ': no dark bands behind the titles', await page.evaluate(() => { for (let e = document.querySelector('.part h2'); e !== document.body; e = e.parentElement) if (getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)') return false; return true; }));
+    check(name + ': text stays text', (await text('.whole .say')) === 'You choose a drink and the arm <b>pours</b> it.' && /<i>once<\/i>/.test(await page.locator('.part dl').first().innerText()));
+    await node('.whole', 'Turns the joints').click(); await page.waitForTimeout(900); await shot('arch-part');
+    check(name + ': a tap on a box goes to its part', await page.evaluate(() => { const p = [...document.querySelectorAll('.part')][2].getBoundingClientRect(); return p.top >= -2 && p.top < innerHeight * .75; }) && await page.evaluate(() => location.hash) === '#a-alpha/motors');
+    await page.goBack(); await page.waitForTimeout(900); check(name + ': Back returns to the whole system', await page.evaluate(() => location.hash) === '#a-alpha' && await top('.whole .say') > 0 && await top('.whole .say') < 400);
+    await node('.whole', 'You').click(); check(name + ': a box without a part tells about itself', /Anyone who is thirsty/.test(await text('.whole .told')) && await page.locator('.whole .away').count() > 0);
+    await node('.part[data-part=plan]', 'Works out').click(); await page.waitForTimeout(200); await shot('arch-told'); check(name + ': a box inside a part does too', /50 times a second/.test(await text('.part[data-part=plan] .told')));
+    const same = await page.evaluate(() => { const s = document.querySelector('.whole svg'); s.dataset.mark = 1; mockSend(); return document.querySelector('.whole svg').dataset.mark; }); check(name + ': other news leaves it as it is', same === '1' && await page.locator('.part[data-part=plan] .told').isVisible());
+    await node('.part[data-part=plan]', 'Works out').click(); check(name + ': a second tap closes it', !(await page.locator('.part[data-part=plan] .told').isVisible()));
+    await page.locator('.part[data-part=plan] .name a').click(); await page.waitForTimeout(900); check(name + ': back to the top', await top('.whole .say') > 0 && await top('.whole .say') < 400);
+    await node('.whole', 'Plans the').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(900); check(name + ': the keyboard works too', await page.evaluate(() => location.hash) === '#a-alpha/plan' && await reached('.part[data-part=plan]'));
+    await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#arch .draw svg').length === 3); await page.waitForTimeout(500); check(name + ': its address opens on that part', await reached('.part[data-part=plan]'));
+    await page.locator('.part dd a', { hasText: 'main.cpp' }).click(); await page.waitForSelector('.src'); check(name + ': a detail opens its file', await text('#file h2') === 'main.cpp' && !(await page.isVisible('#arch')));
+    await page.click('#pages a:has-text("Architecture")'); await page.waitForTimeout(300); await page.evaluate(() => { mockData.architectures.alpha.parts.pop(); mockData.architectures.alpha.intro = 'Now with two parts.'; mockSend(); }); await page.waitForTimeout(500); check(name + ': a new version replaces it', await page.locator('.part').count() === 2 && /two parts/.test(await text('.whole')));
+    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(250); check(name + ': another project keeps the tab, and says when there is none', await page.evaluate(() => location.hash) === '#a-beta' && /no architecture of this project yet/.test(await text('#arch')));
+    await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200); check(name + ': all projects show no architecture', !(await page.isVisible('#arch')) && await page.isVisible('#main'));
     }
 
     /* Interactive results */
@@ -330,11 +419,11 @@ function mock(copy) {
     check(name + ': every twin shows, also without a task, and text stays text', (await names()).join() === 'Sample arm simulator,Robot, first <b>move</b>');
     check(name + ': above the tasks, large enough to tap, not wider than the screen', (await row.boundingBox()).y < 160 && (await row.boundingBox()).y + (await row.boundingBox()).height <= (await page.locator('.story').first().boundingBox()).y && (await row.locator('a').first().boundingBox()).height >= 44 && (await row.boundingBox()).y < (await page.locator('#road').boundingBox()).y && await slim());
     check(name + ': no twin runs before it is opened', (await embeds()).calls.length === 0);
-    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(150); check(name + ': a project without a twin has only its pages', (await names()).join() === 'Tasks,Files');
+    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(150); check(name + ': a project without a twin has only its pages', (await names()).join() === 'Tasks,Architecture,Files');
     await page.click('#projects a:has-text("Sample arm")'); await page.waitForTimeout(150); await shot('twins-project');
-    check(name + ': a project shows only its own', (await names()).join() === 'Tasks,Files,Digital twin' && new Set(await row.locator('a').evaluateAll(l => l.map(a => a.getBoundingClientRect().top))).size === 1);
+    check(name + ': a project shows only its own', (await names()).join() === 'Tasks,Architecture,Files,Digital twin' && new Set(await row.locator('a').evaluateAll(l => l.map(a => a.getBoundingClientRect().top))).size === 1);
     await page.click('#pages a:has-text("Files")'); await page.waitForSelector('#tree a.row'); await page.waitForTimeout(300); await shot('twins-files');
-    check(name + ': also in its Files view', (await names()).join() === 'Tasks,Files,Digital twin' && (await row.boundingBox()).y < 160 && await slim());
+    check(name + ': also in its Files view', (await names()).join() === 'Tasks,Architecture,Files,Digital twin' && (await row.boundingBox()).y < 160 && await slim());
     await page.click('#pages a:has-text("Digital twin")'); await page.waitForTimeout(700); await shot('twin');
     const call = (await embeds()).calls[0];
     check(name + ': one tap starts it from its link', (await embeds()).running === 1 && call.input.slug === 'https://claude.ai/artifact/SampleArm1' && await text('#title') === 'Sample arm simulator' && /simulated/.test(await text('#caption')));

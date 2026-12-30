@@ -1,6 +1,6 @@
 # Preview hub
 
-One private web page that shows what Claude is working on in every project, with the diagrams, plots, images, feature output, 3D models and interactive apps it produces. It shows the last 3 prompts, plus whatever is running or waits for you; a button brings back the older ones. At the top, a roadmap shows where each project is and what it works towards, and every digital twin has a button. Every project also has a Files view, to browse its folder and read each file. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
+One private web page that shows what Claude is working on in every project, with the diagrams, plots, images, feature output, 3D models and interactive apps it produces. It shows the last 3 prompts, plus whatever is running or waits for you; a button brings back the older ones. At the top, a roadmap shows where each project is and what it works towards, and every digital twin has a button. Every project also has an Architecture tab, which explains how it works from the whole down to its parts, and a Files view, to browse each branch and read every file. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
 
 ![How it works](docs/how-it-works.svg)
 
@@ -13,10 +13,10 @@ One private web page that shows what Claude is working on in every project, with
 | `.claude-plugin/marketplace.json` | Lets claude.ai install the plugin straight from this repository. |
 | `plugin/skills/preview-hub/SKILL.md` | The rules for Claude: when to post, what to post, and the record format. |
 | `plugin/skills/preview-hub/scripts/diagram.js` | Draws the diagrams. The page and the check below share this one file. |
-| `plugin/skills/preview-hub/scripts/draw.js` | Checks a diagram and previews it for phone and laptop before Claude posts it. |
+| `plugin/skills/preview-hub/scripts/draw.js` | Checks a diagram or an architecture, and previews it for phone and laptop before Claude posts it. |
 | `plugin/skills/preview-hub/scripts/hub.mplstyle` | The look of plots: the hub's colours, and large text. |
 | `plugin/skills/preview-hub/scripts/mesh2json.py` | Turns STL and OBJ files into the 3D format the page shows. |
-| `plugin/skills/preview-hub/scripts/copy_folder.py` | Makes the copy of a project folder that the Files view shows. |
+| `plugin/skills/preview-hub/scripts/copy_folder.py` | Makes the copies of a project's branches that the Files view shows. |
 | `plugin/hooks/` | A short reminder at the start of each session, so that posting happens without asking. |
 | `dev/check.js` | Opens the page with invented data on three screens and checks it. |
 | `dev/sample-app.html` | A small lamp to dim: the sample app that the check runs. |
@@ -38,12 +38,13 @@ With **Sync automatically** on, your account should then take the new version by
 
 ## Files of a project
 
-The Files view shows a copy of the project folder in the page's own storage. A page on claude.ai cannot reach GitHub or your computer, so Claude refreshes the copy when it finishes work in a project, or when you ask. The top of the view says which branch it is and how old, and links to GitHub for anything newer.
+The Files view shows copies of the project folder in the page's own storage, one per branch. With more than one, a menu switches between them. It opens on the branch that changed last, and the file you have open stays open when you switch. A page on claude.ai cannot reach GitHub or your computer, so Claude refreshes the copies of its own branch and of main when it finishes work in a project, or when you ask. The top of the view says how old the copy is, and links to GitHub for anything newer.
 
-- **What is in it:** everything on disk that git does not ignore, also when it is not committed yet.
+- **What is in it:** everything on disk that git does not ignore, also when it is not committed yet. A branch that is not checked out is copied as it was last fetched.
 - **What is not:** the content of files that may hold a password or key, and of files over 20 MB. They are listed, with the reason. The script recognises secrets by file name and by common key formats, so it can miss one.
 - **What it can show:** text and code, Markdown, pictures, PDF, STL, video and sound. Other files are listed only.
-- **Storage:** one copy per project. A refresh uploads only the packs of files that changed and removes the old ones. A copy holds at most 200 MB.
+- **Which branches:** at most five per project. The copy of a branch goes away when main contains it, and the oldest copy makes room for a new one. Main always stays, and so does a copy with work that was not committed. This removes the copy only, never the branch.
+- **Storage:** a refresh uploads only the packs of files that changed and removes the old ones. A copy holds at most 200 MB.
 
 ## Who can see it
 
@@ -66,9 +67,13 @@ A result of kind `app` is a live page, such as a simulator. It is a private arti
 
 At the top of a project's Tasks page: the stages of the project, where it is now, and its goal. Tap a stage to read more about it. On All projects, each project has a short strip that opens its roadmap. The roadmap is a record in `roadmaps`. Claude takes it from the project's own plan and updates it when a stage is finished; to change the goal or the stages, tell Claude.
 
+## Architecture
+
+Each project has an Architecture tab that explains how it works, from the outside in. On top is one diagram of the whole system. Below it, every part has its own section: what it does, a diagram of what happens inside, and then the details, with links to the files. Tap a box in the top diagram to go to its section. The architecture is a record in `architectures`. Claude draws it from the code and the design documents, and updates it when parts are added, removed or connected differently. `draw.js` checks it under the same limits as other diagrams.
+
 ## Digital twins
 
-An app that behaves like the real thing, such as a simulator of a device, also gets a record in `twins`. It then has a button at the top of every view: next to Tasks and Files in its project, and on All projects. It does not depend on tasks, so it stays when a task gets old, and it always opens the newest version. The bar above an open twin says when it was last updated. To remove a button, ask Claude.
+An app that behaves like the real thing, such as a simulator of a device, also gets a record in `twins`. It then has a button at the top of every view: next to Tasks, Architecture and Files in its project, and on All projects. It does not depend on tasks, so it stays when a task gets old, and it always opens the newest version. The bar above an open twin says when it was last updated. To remove a button, ask Claude.
 
 ## Change the page
 
