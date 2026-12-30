@@ -1,0 +1,39 @@
+# Plots for the Preview hub: the hub's colours, and text that stays readable in a card on a phone.
+#   plt.style.use('<skill folder>/scripts/hub.mplstyle')
+# The colours were checked for colour blindness on white, in this order. Use them in order, at most five.
+figure.figsize: 7.2, 5.4
+figure.dpi: 100
+savefig.dpi: 200
+figure.constrained_layout.use: True
+figure.facecolor: white
+axes.facecolor: white
+font.family: sans-serif
+font.sans-serif: Inter, Helvetica, Arial, DejaVu Sans
+font.size: 17
+axes.titlesize: 19
+axes.titleweight: bold
+axes.titlelocation: left
+axes.titlepad: 14
+axes.labelsize: 17
+xtick.labelsize: 16
+ytick.labelsize: 16
+legend.fontsize: 16
+legend.frameon: False
+text.color: 1f2a2e
+axes.labelcolor: 1f2a2e
+axes.titlecolor: 1f2a2e
+xtick.color: 5c666a
+ytick.color: 5c666a
+axes.edgecolor: 8b9497
+axes.linewidth: 1.2
+axes.spines.top: False
+axes.spines.right: False
+axes.grid: True
+axes.axisbelow: True
+grid.color: e2e0da
+grid.linewidth: 1
+lines.linewidth: 3
+lines.markersize: 9
+lines.solid_capstyle: round
+axes.prop_cycle: cycler('color', ['0f8f80', 'c2410c', '5a67d8', 'b58900', 'a33b7c'])
+image.cmap: viridis

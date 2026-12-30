@@ -1,13 +1,16 @@
 // Opens hub/index.html against invented data and saves screenshots, so the page can be checked before publishing.
 //   node dev/check.js <folder with blob files> <node_modules folder> <output folder>
+// ONLY=phone,files checks one screen and one part: screens phone, laptop, phone-dark; parts results, diagrams, files, apps.
+// The diagrams are drawn by the same diagram.js that is published next to the page.
 // Blob files used by the data below: img1 (PNG), svg1 (SVG), model1 (mesh2json.py output).
-// node_modules holds the libraries the page loads: three@0.147.0, marked@12.0.2, dompurify@3.5.0,
+// node_modules holds the libraries the page loads: elkjs@0.11.1, three@0.147.0, marked@12.0.2, dompurify@3.5.0,
 // @highlightjs/cdn-assets@11.11.1 and pdfjs-dist@3.11.174.
 // The Files view shows an invented project folder, copied by the real copy_folder.py.
 // Interactive results run dev/sample-app.html through a stand-in for the embed feature: a frame from another origin, as on claude.ai.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const [blobs, libraries, out] = process.argv.slice(2);
+const { check: problems } = require('../plugin/skills/preview-hub/scripts/diagram.js');
 const TYPES = { img1: 'image/png', svg1: 'image/svg+xml', model1: 'application/json' };
 
 /* An invented project folder and two copies of it: the second after one file changed */
@@ -48,14 +51,24 @@ function sampleFolder() {
 
 function mock(copy) {
   const now = Date.now(), min = 60e3;
+  const flow = { type: 'flow', states: { works: 'Ran on the board', missing: 'Not built yet' }, groups: [{ id: 'board', label: 'Control board' }],
+    nodes: [{ id: 'button', label: 'Button', state: 'works' }, { id: 'read', label: 'Reads the <b>button</b>', in: 'board', state: 'works', more: 'Every 5 ms, & only <i>once</i>.' }, { id: 'drive', label: 'Drives the motor', in: 'board', state: 'works' }, { id: 'motor', label: 'Motor' }, { id: 'lamp', label: 'Lamp', state: 'missing', more: 'Waits for the driver.' }],
+    links: [{ from: 'button', to: 'read', label: 'press' }, { from: 'read', to: 'drive', label: 'speed' }, { from: 'read', to: 'lamp', label: 'on or off', state: 'missing' }, { from: 'drive', to: 'motor', label: 'current' }] };
+  const sequence = { type: 'sequence', who: [{ id: 'a', label: 'Panel' }, { id: 'b', label: 'Control board' }, { id: 'c', label: 'Motor' }], steps: [{ from: 'a', to: 'b', text: 'Start' }, { from: 'b', to: 'c', text: 'Turn slowly at first', more: 'Ramps up in 2 s.' }, { wait: '2 s' }, { at: 'c', text: 'Full speed' }] };
+  const timing = { type: 'timing', lanes: [{ label: 'Motor', parts: [{ w: 1 }, { w: 1, on: true, text: '200 ms' }, { w: 6, text: '65 s' }, { w: 1, on: true, text: '200 ms' }, { w: 1 }] }] };
   const data = {
     folders: { alpha: { ...copy, copiedAt: now - 3 * min } },
-    projects: { alpha: { name: 'Sample arm' }, beta: { name: 'Sample shop' }, gamma: { name: 'Sample generator' }, delta: { name: 'Sample lamp' } },
+    projects: { alpha: { name: 'Sample arm' }, beta: { name: 'Sample shop' }, gamma: { name: 'Sample generator' }, delta: { name: 'Sample lamp' }, epsilon: { name: 'Sample motor' } },
     tasks: {
       t1: { project: 'alpha', title: 'Design the motor bracket for the shoulder joint', state: 'working', now: 'Checking the bracket against the motor flange before exporting the print files.', updatedAt: now - 2 * min, sessionUrl: 'https://claude.ai/code/session_x', steps: [{ text: 'Model the bracket', done: true }, { text: 'Add bolt pattern', done: true }, { text: 'Check fit with the motor', done: false }, { text: 'Export print files', done: false }] },
       t2: { project: 'beta', title: 'Add a checkout page', state: 'needs-you', now: 'Which payment methods should the first version accept?', updatedAt: now - 25 * min },
       t3: { project: 'gamma', title: 'Sweep the magnet spacing', state: 'done', now: 'The narrowest spacing gives the smoothest output.', updatedAt: now - 26 * 60 * min },
       t5: { project: 'delta', title: 'Try the lamp on the hub', state: 'done', now: 'The lamp can be dimmed.', updatedAt: now - 90 * min },
+      t6: { project: 'epsilon', title: 'Show how the motor starts', state: 'done', now: 'Three diagrams.', updatedAt: now - 3 * 24 * 60 * min },
+      t7: { project: 'epsilon', title: 'Choose a motor', state: 'done', now: 'The small one is enough.', updatedAt: now - 4 * 24 * 60 * min },
+      t8: { project: 'epsilon', title: 'Measure the motor', state: 'done', now: 'It turns.', updatedAt: now - 5 * 24 * 60 * min },
+      t9: { project: 'epsilon', title: 'Order the parts', state: 'done', now: 'Ordered.', updatedAt: now - 6 * 24 * 60 * min },
+      t10: { project: 'epsilon', title: 'Say which colour the case gets', state: 'needs-you', now: 'White or black?', updatedAt: now - 7 * 24 * 60 * min },
       t4: { project: 'gamma', title: 'Read the measurement files', state: 'working', now: 'Parsing <b>row 3</b>', updatedAt: now - 5 * 60 * min },
     },
     results: {
@@ -69,6 +82,10 @@ function mock(copy) {
       a2: { project: 'delta', task: 't5', kind: 'image', title: 'Light against dimmer setting', caption: '', asset: 'img1', createdAt: now - 91 * min },
       a3: { project: 'delta', task: 't5', kind: 'app', title: 'Second lamp', caption: '', artifact: 'https://claude.ai/code/artifact/0b1c2d3e-0000-4000-8000-000000000002', createdAt: now - 92 * min },
       a4: { project: 'delta', task: 't5', kind: 'app', title: 'App with a wrong link', caption: '', artifact: 'https://claude.ai.example.com/artifact/x', createdAt: now - 93 * min },
+      d1: { project: 'epsilon', task: 't6', kind: 'diagram', title: 'From button to motor', caption: 'Only the lamp is missing.', diagram: flow, createdAt: now - 3 * 24 * 60 * min },
+      d2: { project: 'epsilon', task: 't6', kind: 'diagram', title: 'Starting the motor', caption: 'It starts slowly.', diagram: sequence, createdAt: now - 3 * 24 * 60 * min - 1 },
+      d3: { project: 'epsilon', task: 't6', kind: 'diagram', title: 'Two pulses', caption: '', diagram: timing, createdAt: now - 3 * 24 * 60 * min - 2 },
+      d4: { project: 'epsilon', task: 't6', kind: 'diagram', title: 'A diagram that cannot be drawn', caption: '', diagram: { type: 'flow', nodes: [{ id: 'a', label: 'A' }], links: [{ from: 'a', to: 'nowhere' }] }, createdAt: now - 3 * 24 * 60 * min - 3 },
       r7: { project: 'beta', task: 'lost', kind: 'image', title: 'Result without a task', caption: '', asset: 'img1', createdAt: now - 50 * 60 * min },
     },
   };
@@ -110,15 +127,21 @@ function mock(copy) {
   const check = (name, ok) => { console.log((ok ? 'ok    ' : 'FAIL  ') + name); if (!ok) failed++; };
   check('copy: keeps passwords, keys, ignored files and the address of origin out', !/hunter2|BEGIN RSA|ignored|secret-token|root:/.test(all) && /may hold a password/.test(sample.one.said) && !/build\/out/.test(all));
   check('copy: a second copy brings only what changed', sample.two.files === 2 && Object.keys(sample.two.record.packs).length === Object.keys(sample.one.record.packs).length && /delete these files/.test(sample.two.said) && sample.two.record.changed === 1);
+  const good = { type: 'flow', nodes: [{ id: 'a', label: 'Panel' }, { id: 'b', label: 'Motor' }], links: [{ from: 'a', to: 'b', label: 'speed' }] }, ten = Array.from({ length: 10 }, (_, i) => ({ id: 'n' + i, label: 'Part ' + i }));
+  check('diagram: a short one passes', !problems(good).length);
+  for (const [what, bad, says] of [['code names', { ...good, nodes: [good.nodes[0], { id: 'b', label: 'motor_drive()' }] }, /code name/], ['long labels', { ...good, nodes: [good.nodes[0], { id: 'b', label: 'The motor that turns the whole arm' }] }, /at most 24/],
+    ['too many boxes', { type: 'flow', nodes: ten, links: ten.slice(1).map((n, i) => ({ from: 'n' + i, to: n.id, label: 'x' })) }, /at most 9/], ['arrows to nowhere', { ...good, links: [{ from: 'a', to: 'c' }] }, /not a box/], ['a colour without a meaning', { ...good, nodes: [good.nodes[0], { ...good.nodes[1], state: 'works' }] }, /what "works" means/], ['another type', { type: 'pie' }, /flow, sequence or timing/]])
+    check('diagram: refuses ' + what, says.test(problems(bad).join()));
   const screens = [['phone', { width: 390, height: 844 }, 'light'], ['laptop', { width: 1280, height: 800 }, 'light'], ['phone-dark', { width: 390, height: 844 }, 'dark']];
   // each screen is checked in three parts at the same time, each in a page of its own
-  await Promise.all(screens.flatMap(s => ['results', 'files', 'apps'].map(part => [...s, part])).map(async ([name, view, scheme, part]) => {
+  await Promise.all(screens.flatMap(s => ['results', 'diagrams', 'files', 'apps'].map(part => [...s, part])).filter(s => (process.env.ONLY || '').split(',').filter(Boolean).every(o => o === s[0] || o === s[3])).map(async ([name, view, scheme, part]) => {
     const page = await browser.newPage({ viewport: view, colorScheme: scheme, hasTouch: name !== "laptop", deviceScaleFactor: +process.env.SCALE || 1 });
     const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => { errors.push('dialog'); d.dismiss(); });
     await page.addInitScript(mock, sample.one.record);
     await page.route('http://hub.test/**', r => {
       const p = new URL(r.request().url()).pathname;
       if (p === '/') return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, '../hub/index.html')) });
+      if (p === '/diagram.js') return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '../plugin/skills/preview-hub/scripts/diagram.js')) });
       const id = p.replace('/_blob/', ''), f = path.join(blobs, id);
       if (sample.copies[id]) return r.fulfill({ contentType: 'application/json', body: sample.copies[id] });
       return fs.existsSync(f) && TYPES[id] ? r.fulfill({ contentType: TYPES[id], body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' });
@@ -136,10 +159,13 @@ function mock(copy) {
     await shot('home'); await page.screenshot({ path: path.join(out, `${name}-all.png`), fullPage: true });
     check(name + ': nothing wider than the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     check(name + ': live task leads, waiting task second', /shoulder/.test(await text('.story:nth-child(1) h2')) && /Waiting for you/.test(await text('.story:nth-child(2) .meta')));
+    check(name + ': pictures fit their frames', await page.evaluate(() => [...document.querySelectorAll('.pic img')].every(i => i.getBoundingClientRect().bottom <= i.parentElement.getBoundingClientRect().bottom + 1)));
+    const titles = () => page.locator('.story h2').allInnerTexts(), few = await titles();
+    check(name + ': only the newest 3, and what waits for the user', few.length === 4 && few.includes('Say which colour the case gets') && /^Show 7 older$/.test(await text('#older')));
+    await page.click('#older'); check(name + ': the older ones on request', (await titles()).length === 11 && /only the last 3/.test(await text('#older'))); await shot('older');
     check(name + ': silent task is not shown as working', /No recent update/.test(await page.locator('.story', { hasText: 'measurement files' }).innerText()));
     check(name + ': result without a task still shows', await page.locator('.story', { hasText: 'Result without a task' }).count() === 1);
-    check(name + ': pictures fit their frames', await page.evaluate(() => [...document.querySelectorAll('.pic img')].every(i => i.getBoundingClientRect().bottom <= i.parentElement.getBoundingClientRect().bottom + 1)));
-    check(name + ': no "older" button when everything is shown', !(await page.isVisible('#older')));
+    await page.click('#older'); check(name + ': and away again', (await titles()).length === 4);
     await page.click('.hero'); await page.waitForSelector('dialog canvas', { timeout: 20000 }); await page.waitForTimeout(400); await shot('model');
     check(name + ': model shows its size', /×.*mm/.test(await text('#caption')));
     const before = await page.locator('dialog canvas').screenshot(); const b = await page.locator('dialog canvas').boundingBox();
@@ -158,6 +184,34 @@ function mock(copy) {
     await page.click('#projects a:has-text("Sample generator")'); await page.waitForTimeout(200);
     check(name + ': project filter', await page.locator('.story').count() === 2); await shot('project');
     await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200);
+    }
+
+    /* Diagrams */
+    if (part === 'diagrams') {
+    await page.click('#projects a:has-text("Sample motor")'); await page.waitForSelector('.drawn svg', { timeout: 20000 }); await page.waitForTimeout(700); await shot('diagrams'); await page.screenshot({ path: path.join(out, `${name}-diagrams-all.png`), fullPage: true });
+    check(name + ': a project shows its newest 3 and what waits', await page.locator('.story').count() === 4 && await page.locator('.story:nth-child(1) h2').innerText() === 'Say which colour the case gets');
+    check(name + ': diagrams are drawn, a broken one says so', await page.locator('.drawn svg').count() === 3 && /could not be drawn/.test(await page.locator('.shot', { hasText: 'cannot be drawn' }).innerText()));
+    const seen = () => page.evaluate(() => { const s = document.querySelector('.slide.drawn svg'), t = [...s.querySelectorAll('text')].map(e => e.getBoundingClientRect()), b = s.getBoundingClientRect();   // nothing cut off, no text over other text
+      return { inside: t.every(r => r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1), apart: t.every((r, i) => t.every((q, k) => k <= i || r.right <= q.left + 1 || q.right <= r.left + 1 || r.bottom <= q.top + 4 || q.bottom <= r.top + 4)), size: Math.min(...[...s.querySelectorAll('text')].map(e => +e.getAttribute('font-size') * b.width / s.viewBox.baseVal.width)), wide: b.right <= innerWidth }; });
+    await page.click('.shot:has-text("From button to motor")'); await page.waitForTimeout(900); await shot('flow');
+    const fit = await seen(); check(name + ': its text is large enough, apart and inside: ' + fit.size.toFixed(1) + ' px', fit.inside && fit.apart && fit.wide && fit.size >= 11);
+    check(name + ': text in it stays text', await page.locator('.slide svg b, .slide svg i').count() === 0 && /<b>button/.test(await page.locator('.slide svg').first().evaluate(s => s.textContent.replace(/>button/, '>button'))));
+    check(name + ': it says that a tap shows more', /Only the lamp is missing. Tap a part/.test(await text('#caption')));
+    await page.locator('.slide [data-key=read]').click(); await page.waitForTimeout(250); await shot('flow-tap');
+    check(name + ': a tap shows the details and fades the rest', /button<\/b>\. Every 5 ms, & only <i>once<\/i>\./.test(await text('#caption')) && await page.locator('.slide [data-key=motor].away').count() === 1 && await page.locator('.slide [data-key=lamp].away').count() === 0);
+    await page.locator('.slide [data-key=read]').click(); check(name + ': a second tap restores it', /Only the lamp/.test(await text('#caption')) && await page.locator('.slide .away').count() === 0);
+    await page.locator('.slide [data-key=lamp]').focus(); await page.keyboard.press('Enter'); check(name + ': it works from the keyboard', /Waits for the driver/.test(await text('#caption')));
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(900); await shot('sequence'); check(name + ': the next one is a sequence', await text('#title') === 'Starting the motor' && await page.locator('.slide').nth(0).locator('.away').count() === 0);
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(900); await shot('timing'); check(name + ': and a timing diagram, without a hint', /not to scale/.test(await page.locator('.slide').nth(2).textContent()) && !/Tap/.test(await text('#caption')));
+    const sizes = await page.evaluate(async () => {                              // the longest diagram that may be posted, in windows of all sizes
+      const names = ['Wall panel', 'Reads the button', 'Passes messages on', 'Works out the lamps', 'Times the cups', 'Presses the buttons', 'Coffee machine', 'Watches the network', 'Three lamps'], elk = new ELK(), bad = [];
+      const spec = { type: 'flow', states: { works: 'Ran on the hardware', partly: 'Tested on a computer only' }, groups: [{ id: 'g', label: 'Control unit' }], nodes: names.map((label, i) => ({ id: 'n' + i, label, state: i % 2 ? 'works' : 'partly', in: i > 0 && i < 4 ? 'g' : undefined })), links: [...names.slice(1).map((_, i) => ({ from: 'n' + i, to: 'n' + (i + 1), label: 'which button' })), { from: 'n2', to: 'n7', label: 'is it alive' }] };
+      for (const W of [300, 366, 660, 1130, 1400]) for (const H of [420, 640, 900]) { const d = await HubDiagram.draw(spec, { width: W, height: H, least: W < 600 ? .92 : .78, zoom: 1.4, elk }); if (d.text < (W < 330 ? 10 : 10.9) || d.width > W + 1) bad.push(`${W}×${H}: ${d.text.toFixed(1)} px, ${Math.round(d.width)} wide`); }
+      return bad; });
+    check(name + ': a long diagram keeps readable text in every window ' + sizes.join('; '), !sizes.length);
+    await page.setViewportSize({ width: view.height, height: view.width }); await page.waitForTimeout(900); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(900);
+    check(name + ': turning the screen draws it again', (await seen()).wide && (await seen()).apart); await page.setViewportSize(view); await page.waitForTimeout(500);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200);
     }
 
     /* Files of a project */
@@ -217,7 +271,7 @@ function mock(copy) {
       await page.waitForTimeout(900);
     };
     const lamp = () => page.frames().find(f => f.url() === 'http://app.test/' && !f.isDetached()), level = () => lamp().locator('#level').innerText();
-    const card = page.locator('.story', { hasText: 'Try the lamp' });
+    await page.click('#older'); const card = page.locator('.story', { hasText: 'Try the lamp' });
     check(name + ': app cards show Open, a wrong link shows none', await card.locator('.launch b').count() === 2 && /no valid link/.test(await card.innerText()) && await card.locator('.kind', { hasText: 'Interactive' }).count() === 3);
     check(name + ': no app runs on the main page', (await embeds()).calls.length === 0 && !lamp());
     await card.scrollIntoViewIfNeeded(); await shot('app-card');
