@@ -8,8 +8,8 @@ Claude sessions in all your projects put what they do and make on one private pa
 {"type": "flow",
  "nodes": [
    {"id": "rules", "label": "Rules for Claude"},
-   {"id": "claude", "label": "Claude at work", "note": "in every project", "more": "Any session in one of your projects, in the cloud or on your computer. It does the work, and only tells the hub agent what changed."},
-   {"id": "agent", "label": "Hub agent", "note": "in the background"},
+   {"id": "claude", "label": "Claude at work", "note": "in every project", "more": "Any session in one of your projects, in the cloud or on your computer. It does the work and writes its own status. At the end it tells a hub agent what changed."},
+   {"id": "agent", "label": "Hub agent", "note": "once per prompt"},
    {"id": "tools", "label": "Checks and converts"},
    {"id": "store", "label": "Keeps the results"},
    {"id": "page", "label": "Shows the results"},
@@ -17,24 +17,25 @@ Claude sessions in all your projects put what they do and make on one private pa
  "links": [
    {"from": "rules", "to": "claude", "label": "when to tell"},
    {"from": "claude", "to": "agent", "label": "a few lines"},
+   {"from": "claude", "to": "store", "label": "status"},
    {"from": "agent", "to": "tools", "label": "drawings"},
    {"from": "tools", "to": "store", "label": "checked"},
-   {"from": "agent", "to": "store", "label": "tasks, status"},
+   {"from": "agent", "to": "store", "label": "results"},
    {"from": "store", "to": "page", "label": "news"},
    {"from": "page", "to": "you", "label": "phone, laptop"}]}
 ```
 
 ## Rules for Claude
 
-A plugin in all your projects. It tells every session to leave the hub to an agent of its own, and when to tell that agent something.
+A plugin in all your projects. It tells every session to write its own status, and to leave the rest to one hub agent at the end.
 
-- **Handing over** (`plugin/skills/preview-hub/SKILL.md`): How a session starts the hub agent and what it reports. Every session reads this, so it is under 4 KB.
+- **Handing over** (`plugin/skills/preview-hub/SKILL.md`): How a session writes its status and starts the hub agent. Every session reads this, so it is under 5 KB.
 - **The reminder** (`plugin/hooks/reminder.txt`): Each session gets it at the start, so you never have to ask.
 - **A new version** (`plugin/.claude-plugin/plugin.json`): The source is on GitHub, in claoud-preview. A change reaches your other projects after a pull request is merged into main with a higher version number.
 
 ## Hub agent
 
-A second Claude that does everything on the hub. All it has to read and look at stays in its own memory, so the session that does your work stays free for that work.
+A second, cheaper Claude that starts once, when your prompt is done, for results, pages and files. What it reads and looks at stays in its own memory, not in the session that does your work.
 
 ```json
 {"type": "sequence",
@@ -43,16 +44,14 @@ A second Claude that does everything on the hub. All it has to read and look at 
    {"id": "agent", "label": "Hub agent"},
    {"id": "hub", "label": "The hub"}],
  "steps": [
-   {"from": "claude", "to": "agent", "text": "What you asked"},
-   {"from": "agent", "to": "hub", "text": "Opens a task"},
-   {"from": "claude", "to": "agent", "text": "Something to see"},
-   {"from": "agent", "to": "hub", "text": "Makes and posts it"},
-   {"from": "claude", "to": "agent", "text": "Done, and what works"},
-   {"from": "agent", "to": "hub", "text": "Texts, files, status"},
+   {"from": "claude", "to": "hub", "text": "Status, while it works"},
+   {"from": "claude", "to": "agent", "text": "Done, once"},
+   {"from": "agent", "to": "hub", "text": "Results to see"},
+   {"from": "agent", "to": "hub", "text": "Pages and files"},
    {"from": "agent", "to": "claude", "text": "Two lines back"}]}
 ```
 
-- **Its rules** (`plugin/agents/hub.md`): What to post, what to keep up to date, and how each record looks.
+- **Its rules** (`plugin/agents/hub.md`): What to post, what to keep up to date, and how each record looks. It runs on Sonnet, with only the tools for files, commands and the hub.
 - **The guides** (`plugin/skills/preview-hub/guides`): One for each page of the hub, opened only when that page changes.
 - **In your project**: It only changes the texts in docs/hub and the source of a twin, after the session has saved its own work.
 
