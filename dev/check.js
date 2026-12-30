@@ -1,6 +1,6 @@
 // Opens hub/index.html against invented data and saves screenshots, so the page can be checked before publishing.
 //   node dev/check.js <folder with blob files> <node_modules folder> <output folder>
-// ONLY=phone,files checks one screen and one part: screens phone, laptop, phone-dark; parts results, diagrams, files, apps, twins.
+// ONLY=phone,files checks one screen and one part: screens phone, laptop, phone-dark; parts results, diagrams, files, apps, twins, roadmap.
 // The diagrams are drawn by the same diagram.js that is published next to the page.
 // Blob files used by the data below: img1 (PNG), svg1 (SVG), model1 (mesh2json.py output).
 // node_modules holds the libraries the page loads: elkjs@0.11.1, three@0.147.0, marked@12.0.2, dompurify@3.5.0,
@@ -59,6 +59,10 @@ function mock(copy) {
   const data = {
     folders: { alpha: { ...copy, copiedAt: now - 3 * min } },
     projects: { alpha: { name: 'Sample arm' }, beta: { name: 'Sample shop' }, gamma: { name: 'Sample generator' }, delta: { name: 'Sample lamp' }, epsilon: { name: 'Sample motor' }, zeta: { name: 'Sample robot' } },
+    roadmaps: {
+      alpha: { goal: 'An arm that <i>pours</i> tea by itself', updatedAt: now - 60 * min, stages: [{ title: 'Design the shoulder', state: 'done', note: 'Printed and measured.' }, { title: 'Move it on a computer', state: 'done' }, { title: 'Build the first arm', state: 'now', note: 'The bracket is being checked. Then print it.' }, { title: 'Teach it a <b>movement</b>', state: 'next', note: 'Needs the first arm.' }, { title: 'Pour water', state: 'next' }] },
+      gamma: { goal: 'Power for the shed', updatedAt: now, stages: [{ title: 'Choose the magnets', state: 'done' }, { title: 'Wind the coils', state: 'now', note: 'Three of nine are ready.' }, { title: 'Find a mast', state: 'now' }, { title: 'Put it up', state: 'later' }] },
+    },
     twins: {                                                        // one of them belongs to a project that never had a task
       w1: { project: 'zeta', title: 'Robot, first <b>move</b>', caption: 'Play the move.', artifact: 'https://claude.ai/artifact/SampleRobot', updatedAt: now - 50 * 24 * 60 * min },
       w2: { project: 'alpha', title: 'Sample arm simulator', caption: 'Move the arm. The motors are simulated.', artifact: 'https://claude.ai/artifact/SampleArm1', updatedAt: now - 3 * 60 * min },
@@ -138,8 +142,9 @@ function mock(copy) {
     check('diagram: refuses ' + what, says.test(problems(bad).join()));
   const screens = [['phone', { width: 390, height: 844 }, 'light'], ['laptop', { width: 1280, height: 800 }, 'light'], ['phone-dark', { width: 390, height: 844 }, 'dark']];
   // each screen is checked in parts at the same time, each in a page of its own
-  await Promise.all(screens.flatMap(s => ['results', 'diagrams', 'files', 'apps', 'twins'].map(part => [...s, part])).filter(s => (process.env.ONLY || '').split(',').filter(Boolean).every(o => o === s[0] || o === s[3])).map(async ([name, view, scheme, part]) => {
+  await Promise.all(screens.flatMap(s => ['results', 'diagrams', 'files', 'apps', 'twins', 'roadmap'].map(part => [...s, part])).filter(s => (process.env.ONLY || '').split(',').filter(Boolean).every(o => o === s[0] || o === s[3])).map(async ([name, view, scheme, part]) => {
     const page = await browser.newPage({ viewport: view, colorScheme: scheme, hasTouch: name !== "laptop", deviceScaleFactor: +process.env.SCALE || 1 });
+    page.setDefaultTimeout(10000);
     const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => { errors.push('dialog'); d.dismiss(); });
     await page.addInitScript(mock, sample.one.record);
     await page.route('http://hub.test/**', r => {
@@ -318,34 +323,62 @@ function mock(copy) {
     check(name + ': closing before the app has started still stops it', (await embeds()).running === 0);
     }
 
-    /* Digital twins: the same row at the top of every view */
+    /* Digital twins: a button at the top of every view, in one row with Tasks and Files */
     if (part === 'twins') {
-    const row = page.locator('#twins'), names = () => page.locator('#twins strong').allInnerTexts(), embeds = () => page.evaluate(() => ({ ...mockEmbed })), slim = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    const row = page.locator('#pages'), names = () => page.locator('#pages a').allInnerTexts(), embeds = () => page.evaluate(() => ({ ...mockEmbed })), slim = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     await shot('twins');
-    check(name + ': every twin shows, also without a task, and text stays text', (await names()).join() === 'Sample arm simulator,Robot, first <b>move</b>' && /Sample arm, updated 3 h ago/.test(await row.innerText()));
-    check(name + ': above the tasks, large enough to tap, not wider than the screen', (await row.boundingBox()).y < 160 && (await row.boundingBox()).y + (await row.boundingBox()).height <= (await page.locator('.story').first().boundingBox()).y && (await row.locator('a').first().boundingBox()).height >= 44 && await slim());
+    check(name + ': every twin shows, also without a task, and text stays text', (await names()).join() === 'Sample arm simulator,Robot, first <b>move</b>');
+    check(name + ': above the tasks, large enough to tap, not wider than the screen', (await row.boundingBox()).y < 160 && (await row.boundingBox()).y + (await row.boundingBox()).height <= (await page.locator('.story').first().boundingBox()).y && (await row.locator('a').first().boundingBox()).height >= 44 && (await row.boundingBox()).y < (await page.locator('#road').boundingBox()).y && await slim());
     check(name + ': no twin runs before it is opened', (await embeds()).calls.length === 0);
-    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(150); check(name + ': a project without a twin has no row', !(await row.isVisible()));
+    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(150); check(name + ': a project without a twin has only its pages', (await names()).join() === 'Tasks,Files');
     await page.click('#projects a:has-text("Sample arm")'); await page.waitForTimeout(150); await shot('twins-project');
-    check(name + ': a project shows only its own', (await names()).join() === 'Sample arm simulator' && await row.isVisible() && await text('#twins h2') === 'Digital twin');
+    check(name + ': a project shows only its own', (await names()).join() === 'Tasks,Files,Digital twin' && new Set(await row.locator('a').evaluateAll(l => l.map(a => a.getBoundingClientRect().top))).size === 1);
     await page.click('#pages a:has-text("Files")'); await page.waitForSelector('#tree a.row'); await page.waitForTimeout(300); await shot('twins-files');
-    check(name + ': also in its Files view', await row.isVisible() && (await row.boundingBox()).y < 220 && await slim());
-    await page.click('#twins a'); await page.waitForTimeout(700); await shot('twin');
+    check(name + ': also in its Files view', (await names()).join() === 'Tasks,Files,Digital twin' && (await row.boundingBox()).y < 160 && await slim());
+    await page.click('#pages a:has-text("Digital twin")'); await page.waitForTimeout(700); await shot('twin');
     const call = (await embeds()).calls[0];
     check(name + ': one tap starts it from its link', (await embeds()).running === 1 && call.input.slug === 'https://claude.ai/artifact/SampleArm1' && await text('#title') === 'Sample arm simulator' && /simulated/.test(await text('#caption')));
     const under = await page.evaluate(() => ['title', 'caption'].map(i => document.getElementById(i).getBoundingClientRect())); check(name + ': the caption stands under the title', under[1].top >= under[0].bottom - 1 && Math.abs(under[1].left - under[0].left) < 1);
-    check(name + ': it stands alone, without Previous and Next', await text('#where') === 'Sample arm' && !(await page.locator('#next').isVisible()) && await page.evaluate(() => location.hash) === '#t-w2');
+    check(name + ': it stands alone, without Previous and Next', await text('#where') === 'Sample arm, updated 3 h ago' && !(await page.locator('#next').isVisible()) && await page.evaluate(() => location.hash) === '#t-w2');
     await page.evaluate(() => { mockData.twins.w2.updatedAt = Date.now(); mockSend(); }); await page.waitForTimeout(200); check(name + ': news from a project does not stop it', (await embeds()).running === 1 && (await embeds()).calls.length === 1);
-    await page.click('#close'); await page.waitForTimeout(250); check(name + ': Close stops it and returns to the files', (await embeds()).running === 0 && await page.evaluate(() => location.hash) === '#f-alpha' && await page.locator('#tree a.row').count() > 0 && /updated just now/.test(await row.innerText()));
+    await page.click('#close'); await page.waitForTimeout(250); check(name + ': Close stops it and returns to the files', (await embeds()).running === 0 && await page.evaluate(() => location.hash) === '#f-alpha' && await page.locator('#tree a.row').count() > 0);
     await page.goto('http://hub.test/#t-w1'); await page.reload(); await page.waitForSelector('dialog[open]', { timeout: 20000 }); await page.waitForTimeout(700);
-    check(name + ': a link opens a twin by itself', /first <b>move/.test(await text('#title')) && (await embeds()).running === 1 && await text('#where') === 'Sample robot');
+    check(name + ': a link opens a twin by itself', /first <b>move/.test(await text('#title')) && (await embeds()).running === 1 && /^Sample robot, updated/.test(await text('#where')));
     await page.keyboard.press('Escape'); await page.waitForTimeout(250); check(name + ': Escape closes it', (await embeds()).running === 0 && (await names()).length === 2);
     await page.evaluate(() => { location.hash = '#r-r3'; }); await page.waitForTimeout(600); check(name + ': a result among others has Previous and Next', await page.locator('#next').isVisible()); await page.click('#close');
     await page.evaluate(() => { mockData.twins.w2.artifact = 'https://claude.ai.example.com/artifact/x'; mockSend(); location.hash = '#t-w2'; }); await page.waitForTimeout(600);
     check(name + ': a wrong link starts nothing', /no valid link/.test(await text('#track')) && (await embeds()).running === 0); await page.click('#close'); await page.waitForTimeout(150);
     await page.evaluate(() => { for (const i of [3, 4, 5]) mockData.twins['x' + i] = { project: 'gamma', title: 'Generator with a rather long name ' + i, caption: '', artifact: 'https://claude.ai/artifact/S' + i, updatedAt: Date.now() }; mockSend(); }); await page.waitForTimeout(200); await shot('twins-five');
-    check(name + ': five fit too, in less than half the screen', (await names()).length === 5 && await slim() && (await row.boundingBox()).height < view.height * .46);
+    check(name + ': five fit too, none out of sight', (await names()).length === 5 && await slim() && (await row.boundingBox()).height < 280 && await row.locator('a').evaluateAll(l => l.every(a => a.getBoundingClientRect().right <= innerWidth)));
     await page.evaluate(() => { mockData.twins = {}; mockSend(); }); await page.waitForTimeout(200); check(name + ': without twins there is no row', !(await row.isVisible()));
+    }
+
+    /* Roadmap: where a project is and what it works towards */
+    if (part === 'roadmap') {
+    const slim = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), box = s => page.locator(s).first().boundingBox();
+    const clear = () => page.evaluate(() => { const t = [...document.querySelectorAll('.route .stop span,.route .stop em,.route .stop i')].map(e => e.getBoundingClientRect()); return t.every((a, i) => t.every((b, k) => k <= i || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)); });
+    await shot('roads');
+    check(name + ': all projects: a strip each, above the tasks', await page.locator('.strips a').count() === 2 && await page.locator('.strips a:first-child .strip i:not(.end)').evaluateAll(l => new Set(l.map(e => Math.round(e.getBoundingClientRect().top))).size === 1) && (await box('#road')).y < (await box('.story')).y && await slim());
+    const arm = await page.locator('.strips a', { hasText: 'Sample arm' }).innerText(); check(name + ': a strip says where it is and what for', /2 of 5 done/.test(arm) && /Now\s+Build the first arm/.test(arm) && /Goal\s+An arm that <i>pours<\/i> tea by itself/.test(arm));
+    await page.click('.strips a:has-text("Sample arm")'); await page.waitForTimeout(250); await shot('road');
+    const list = await page.locator('.route li').allInnerTexts();
+    check(name + ': a tap opens the route, with the goal at the end', await page.evaluate(() => location.hash) === '#p-alpha' && list.length === 6 && /Goal\s+An arm that <i>pours/.test(list[5]) && /Teach it a <b>movement<\/b>/.test(list[3]));
+    check(name + ': one stage is marked as here, with what is going on', list.filter(t => /We are here/.test(t)).length === 1 && /Build the first arm/.test(list[2]) && await text('.told') === 'Build the first arm: The bracket is being checked. Then print it.');
+    const road = await box('#road'); check(name + ': all of it on the first screen, nothing over another', road.y + road.height < view.height * .72 && road.y < (await box('.story')).y && await clear() && await slim());
+    const lined = (s, side) => page.locator(s).evaluateAll((l, side) => new Set(l.map(e => Math.round(e.getBoundingClientRect()[side]))).size === 1, side);
+    check(name + ': its tiles lie on one line', await lined('.route .stop i', name === 'laptop' ? 'top' : 'left'));
+    check(name + ': readable', await page.evaluate(() => [...document.querySelectorAll('#road *')].every(e => !e.innerText || parseFloat(getComputedStyle(e).fontSize) >= 13)));
+    await page.click('.stop:has-text("Teach it")'); check(name + ': a tap on a stage tells what it holds', await text('.told') === 'Teach it a <b>movement</b>: Needs the first arm.' && await page.locator('.stop[aria-pressed=true]').count() === 1); await shot('road-tap');
+    await page.evaluate(() => { const r = mockData.roadmaps.alpha; r.stages[2].state = 'done'; r.stages[3].state = 'now'; mockSend(); }); await page.waitForTimeout(200);
+    check(name + ': it moves on by itself', /We are here/.test(await page.locator('.route li').nth(3).innerText()) && /^Teach it/.test(await text('.told')));
+    await page.click('#pages a:has-text("Files")'); await page.waitForTimeout(200); check(name + ': Files stays free for the files', !(await page.locator('#road').isVisible()));
+    await page.evaluate(() => { location.hash = '#p-gamma'; }); await page.waitForTimeout(250); await shot('road-two');
+    check(name + ': two stages at the same time', await page.locator('.stop em').allInnerTexts().then(t => t.join()) === 'We are here,Also now' && await clear() && await page.locator('.route .next').count() === 1);
+    await page.evaluate(() => { mockData.roadmaps.gamma.stages.forEach(s => { s.state = 'done'; }); mockSend(); }); await page.waitForTimeout(200); await shot('road-reached'); check(name + ': the end', /Goal reached/.test(await text('.goal')) && !(await page.locator('.told').isVisible()));
+    await page.evaluate(() => { mockData.roadmaps.gamma.stages = Array.from({ length: 7 }, (_, i) => ({ title: 'Twenty-eight letters, stage' + i, state: i < 3 ? 'done' : i === 3 ? 'now' : 'next', note: 'As long as a note may be: what is going on, what still has to happen before this stage is done, and what the user has to do for it, in plain words here.' })); mockData.roadmaps.gamma.goal = 'The longest goal that still fits in the space that it gets'; mockSend(); }); await page.waitForTimeout(200); await shot('road-long');
+    const most = await box('#road'); check(name + ': the longest one fits the first screen too', most.y + most.height <= view.height && await clear() && await slim());
+    await page.evaluate(() => { location.hash = '#p-beta'; }); await page.waitForTimeout(250); check(name + ': without a roadmap there is nothing', !(await page.locator('#road').isVisible()));
+    await page.evaluate(() => { mockData.roadmaps = { alpha: { goal: 'x' } }; mockSend(); location.hash = '#all'; }); await page.waitForTimeout(250); check(name + ': an empty one shows nothing', !(await page.locator('#road').isVisible()));
     }
     await page.evaluate(() => { mockData.tasks.t1.now = 'Exporting now.'; mockData.tasks.t1.updatedAt = Date.now(); mockSend(); }); await page.waitForTimeout(150);
     check(name + ', ' + part + ': live update appears', /Exporting now/.test(await text('.lead .now')));

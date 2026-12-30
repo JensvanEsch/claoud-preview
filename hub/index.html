@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Preview hub</title>
-<meta name="claude:search" content="A private results page for coding projects. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. The digital twins and simulators of all projects stay at the top, one tap away. A Files view per project shows its whole folder: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
+<meta name="claude:search" content="A private results page for coding projects. Each project has a roadmap at the top: its stages, where it is now and its goal. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. The digital twins and simulators of all projects stay at the top, one tap away. A Files view per project shows its whole folder: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -28,19 +28,49 @@ nav a{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:
 nav a:hover{background:#ffffff26}
 nav a[aria-current]{background:var(--mint);border-color:var(--mint);color:var(--ink);font-weight:600}
 .top{background:var(--ink);color:#fff}
-#pages .wrap{padding-block:14px 0}
+#pages .wrap{flex-wrap:wrap;padding-block:14px 0}
+#pages svg{width:22px;height:22px;color:#2f8f84}
 #pages a{background:var(--card);border-color:var(--rule)}
 #pages a[aria-current]{background:var(--mint);border-color:var(--ink)}
 
-/* The digital twins: at the top of every view, whatever happens to the tasks below */
-#twins{padding-top:16px}
-#twins h2{margin:0 0 6px;font-size:14px;letter-spacing:0;color:var(--soft)}
-.twins{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:8px}
-.twins a{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px;background:var(--card);border:1px solid var(--ink);border-radius:8px;text-decoration:none}
-.twins a:hover{background:var(--tint)}
-.twins svg{flex:none;width:42px;height:42px;padding:8px;border-radius:6px;background:var(--mint)}
-.twins strong{display:block;font-weight:600;font-size:15px;line-height:1.25;overflow-wrap:break-word}
-.twins small{display:block;margin-top:2px;font-size:13px;line-height:1.3;color:var(--soft)}
+/* The roadmap: a route of tiles from the first stage to the goal. A phone shows it from top to bottom */
+#road{padding-top:16px}
+#road>h2{margin:0 0 6px;font-size:14px;letter-spacing:0;color:var(--soft)}
+.route{list-style:none;margin:0;padding:10px 14px;background:var(--card);border:1px solid var(--rule);border-radius:12px}
+.route li{position:relative}
+.route li:not(:last-child)::before{content:'';position:absolute;left:13px;top:50%;height:100%;border-left:3px dotted #a9a59b}
+.route li.done::before{border-left:3px solid var(--ink)}
+.stop{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 0;border:0;background:none;color:inherit;font:15px/1.3 var(--sans);text-align:left}
+button.stop{cursor:pointer}
+.stop i,.strip i{flex:none;display:grid;place-items:center;width:28px;height:28px;border:1.5px solid var(--ink);border-radius:6px;background:var(--card);font-style:normal}
+.stop i svg{width:18px;height:18px}
+.done>.stop i,.strip .done{background:var(--mint)}
+.now>.stop i,.strip .now{background:var(--ink)}
+.now>.stop i{box-shadow:0 0 0 4px var(--mint)}.now>.stop i::after{content:'';width:10px;height:10px;border-radius:2px;background:var(--mint)}
+.next>.stop i,.strip .next{border:1.5px dashed #8b8f8c}.next>.stop{color:var(--soft)}
+.now>.stop,.goal>.stop{font-weight:600}
+.goal>.stop i{background:var(--ink);color:#fff}.goal.done>.stop i{background:var(--mint);color:var(--ink)}
+.stop small{display:block;font-size:13px;font-weight:500;color:var(--soft)}
+.stop em{flex:none;margin-left:auto;padding:2px 9px;border-radius:6px;background:var(--mint);font-style:normal;font-weight:600;font-size:13px;color:var(--ink)}
+.stop[aria-pressed=true] span{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
+.told{margin-top:8px;padding:10px 14px;border-radius:8px;background:var(--tint);font-size:15px}
+.told b{font-weight:600}
+@media(min-width:860px){
+  .route{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:14px 20px 12px}
+  .route li:not(:last-child)::before{left:28px;right:0;top:43px;height:0;border:0;border-top:3px dotted #a9a59b}
+  .route li.done::before{border:0;border-top:3px solid var(--ink)}
+  .stop{flex-direction:column;align-items:flex-start;gap:9px;padding:30px 14px 4px 0}
+  .stop em{position:absolute;top:0;left:-4px;margin:0}
+}
+/* On the page of all projects: one strip per project */
+.strips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px}
+.strips a{display:block;padding:10px 12px 11px;background:var(--card);border:1px solid var(--rule);border-radius:10px;text-decoration:none;font-size:15px;line-height:1.35}
+.strips a:hover{border-color:var(--ink)}
+.strips p{display:flex;justify-content:space-between;gap:10px}.strips p b{font-weight:600}.strips p small,.strips dt{font-size:14px;color:var(--soft)}
+.strip{display:flex;gap:4px;margin-block:7px 8px}
+.strip i{flex:1;width:auto;height:14px;border-radius:4px}
+.strip .end{flex:none;width:14px;border:0;background:none}.strip .end svg{width:14px;height:14px}
+.strips dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:0}.strips dd{margin:0}.strips dd:first-of-type{font-weight:600}
 
 /* One prompt: what was asked, where it stands, and its results */
 #main{display:grid;gap:16px;padding-block:16px 24px}
@@ -54,7 +84,7 @@ nav a[aria-current]{background:var(--mint);border-color:var(--mint);color:var(--
 @keyframes beat{50%{opacity:.25}}
 h2{font-size:22px;font-weight:600;line-height:1.2;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:break-word;margin-top:10px}
 .lead h2{font-size:clamp(26px,3.4vw,34px);line-height:1.12;letter-spacing:-.02em}
-.now{margin-top:8px;max-width:62ch;overflow-wrap:break-word}
+p.now{margin-top:8px;max-width:62ch;overflow-wrap:break-word}
 .steps{list-style:none;margin-top:14px;display:grid;gap:7px;font-size:15px}
 .steps li{display:grid;grid-template-columns:20px 1fr;gap:9px;color:var(--soft)}
 .steps li.at{color:var(--ink);font-weight:600}
@@ -194,8 +224,8 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 <body>
 <div class="top"><header><div class="wrap"><h1>Preview hub</h1><claude-share></claude-share></div></header>
 <nav aria-label="Projects" hidden><div class="wrap" id="projects"></div></nav></div>
-<nav aria-label="Pages of this project" id="pages" hidden><div class="wrap"></div></nav>
-<section id="twins" class="wrap" aria-label="Digital twins" hidden><h2></h2><div class="twins"></div></section>
+<nav aria-label="Pages and digital twins" id="pages" hidden><div class="wrap"></div></nav>
+<section id="road" class="wrap" aria-label="Roadmap" hidden><h2></h2><div></div></section>
 <section id="files" aria-label="Files" hidden><div class="wrap folder">
   <div class="side"><p class="about" id="about"></p>
     <input id="find" type="search" placeholder="Find a file" aria-label="Find a file" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -223,7 +253,8 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
    projects/{slug} {name}
    tasks/{id}      {project,title,state:'working'|'needs-you'|'done',now,steps:[{text,done}],sessionUrl,startedAt,updatedAt}
    results/{id}    {project,task,kind:'diagram'|'image'|'schematic'|'model'|'output'|'app',title,caption,diagram,asset,text,artifact,createdAt}
-   twins/{id}      {project,title,caption,artifact,updatedAt}: a digital twin, an app that always shows at the top
+   roadmaps/{slug} {goal,stages:[{title,state:'done'|'now'|'next',note}],updatedAt}: the route of a project, shown at the top
+   twins/{id}      {project,title,caption,artifact,updatedAt}: a digital twin, an app that always has a button at the top
    folders/{slug}  {index,packs:{key:asset},files,bytes,branch,commit,changed,repo,copiedAt}: a copy of the project folder,
                    made by plugin/skills/preview-hub/scripts/copy_folder.py. Only the owner of this page may read these */
 const $=id=>document.getElementById(id);
@@ -231,7 +262,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const blob=id=>'/_blob/'+encodeURIComponent(id);
 const KINDS={diagram:'Diagram',image:'Image',schematic:'Schematic',model:'3D model',output:'Output',app:'Interactive'};
 const QUIET=45*60e3;                       // a "working" task silent for this long is no longer shown as live
-let projects=new Map(),folders=new Map(),tasks=[],results=[],twins=[],got={tasks:false,results:false},stale=false;
+let projects=new Map(),folders=new Map(),roads=new Map(),tasks=[],results=[],twins=[],got={tasks:false,results:false},stale=false;
 const RECENT=3;let shown=RECENT;              // the newest prompts that show; what is live or waits for the user always does
 const cards=new Map();
 
@@ -286,22 +317,47 @@ function story(t,lead,filtered){                                             // 
 function note(title,text){const d=document.createElement('div');d.className='wrap note';
   const h=document.createElement('h2'),p=document.createElement('p');h.textContent=title;p.textContent=text;d.append(h,p);$('main').replaceChildren(d)}
 function ticks(){for(const e of document.querySelectorAll('time[data-t]'))e.textContent=ago(+e.dataset.t)}
-let shelved;
-function shelf(f){                                                             // in a fixed order, so that each keeps its place
+/* Where a project is and what it works towards. #p-{project} shows the whole route, the page of all projects a strip of each */
+const FLAG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 15V2h8.5L10 5.5 12.5 9H4"/></svg>';
+const stages=r=>(Array.isArray(r.stages)?r.stages:[]).map(s=>({...s,state:['done','now'].includes(s.state)?s.state:'next'}));
+let paved;
+function road(f,files,slugs){
+  const list=(f?[f]:slugs).filter(s=>roads.has(s)&&stages(roads.get(s)).length).map(s=>({slug:s,...roads.get(s),stages:stages(roads.get(s))}));
+  $('road').hidden=files||!list.length;
+  const html=f?list.map(line).join(''):`<div class="strips">${list.map(strip).join('')}</div>`;
+  if(html===paved)return;
+  $('road').firstElementChild.textContent=f||list.length<2?'Roadmap':'Roadmaps';$('road').lastElementChild.innerHTML=paved=html}
+const reached=r=>r.stages.every(s=>s.state==='done');
+function line(r){
+  const at=r.stages.findIndex(s=>s.state==='now'),told=r.stages[at]?.note?at:-1;
+  return`<ol class="route">${r.stages.map((s,i)=>{const tag=s.note?'button':'div';
+    return`<li class="${s.state}"><${tag} class="stop"${s.note?` data-note="${esc(s.note)}" aria-pressed="${i===told}"`:''}><i${s.state==='next'?' role="img" aria-label="Still to do"':''}>${s.state==='done'?TICK:''}</i><span>${esc(s.title)}</span>${s.state==='now'?`<em>${i===at?'We are here':'Also now'}</em>`:''}</${tag}></li>`}).join('')}
+    <li class="goal${reached(r)?' done':''}"><div class="stop"><i>${FLAG}</i><span><small>${reached(r)?'Goal reached':'Goal'}</small>${esc(r.goal)}</span></div></li></ol>
+    <p class="told" aria-live="polite"${told<0?' hidden':''}>${told<0?'':`<b>${esc(r.stages[told].title)}:</b> ${esc(r.stages[told].note)}`}</p>`}
+function strip(r){
+  const now=r.stages.find(s=>s.state==='now')||r.stages.find(s=>s.state==='next'),n=r.stages.filter(s=>s.state==='done').length;
+  return`<a href="#p-${esc(r.slug)}"><p><b>${esc(projectName(r.slug))}</b><small>${n} of ${r.stages.length} done</small></p>
+    <span class="strip" aria-hidden="true">${r.stages.map(s=>`<i class="${s.state}"></i>`).join('')}<i class="end">${FLAG}</i></span>
+    <dl>${now?`<dt>${now.state==='now'?'Now':'Next'}</dt><dd>${esc(now.title)}</dd>`:''}<dt>${now?'Goal':'Goal reached'}</dt><dd>${esc(r.goal)}</dd></dl></a>`}
+$('road').addEventListener('click',e=>{                                        // a tap on a stage tells what it holds
+  const b=e.target.closest('button.stop');if(!b)return;const told=$('road').querySelector('.told'),name=document.createElement('b');
+  for(const x of $('road').querySelectorAll('button.stop'))x.setAttribute('aria-pressed',x===b);
+  name.textContent=b.querySelector('span').textContent+':';told.replaceChildren(name,' '+b.dataset.note);told.hidden=false});
+/* The buttons under the projects: the pages of one project and, always, the digital twins, in a fixed order */
+function buttons(f,files){
   const list=twins.filter(t=>!f||t.project===f).sort((a,b)=>projectName(a.project).localeCompare(projectName(b.project))||String(a.title).localeCompare(String(b.title)));
-  const html=list.map(t=>`<a href="#t-${esc(t.id)}">${APP}<span><strong>${esc(t.title)}</strong><small>${esc(projectName(t.project))}, updated <time data-t="${+t.updatedAt||0}"></time></small></span></a>`).join('');
-  $('twins').hidden=!list.length;if(html===shelved)return;
-  $('twins').firstElementChild.textContent=list.length>1?'Digital twins':'Digital twin';$('twins').lastElementChild.innerHTML=shelved=html;ticks()}
+  $('pages').hidden=!f&&!list.length;
+  $('pages').firstElementChild.innerHTML=(f?[['p','Tasks'],['f','Files']]:[]).map(([k,name])=>`<a href="#${k}-${esc(f)}"${(k==='f')===files?' aria-current="true"':''}>${name}</a>`).join('')
+    +list.map(t=>`<a href="#t-${esc(t.id)}" title="${esc(t.title)}">${APP}${f&&list.length<2?'Digital twin':esc(t.title)}</a>`).join('')}
 function render(){
-  const at=place(),f=at.project;shelf(f);
+  const at=place(),f=at.project;buttons(f,!!at.files);
   if(!got.tasks||!got.results)return;
   const all=allTasks(),list=all.filter(t=>!f||t.project===f);
-  const slugs=[...new Set([...all.map(t=>t.project),...folders.keys()])];
+  const slugs=[...new Set([...all.map(t=>t.project),...folders.keys(),...roads.keys()])];
+  road(f,!!at.files,slugs);
   $('projects').parentElement.hidden=slugs.length<2&&!f;
   $('projects').innerHTML=[`<a href="#all"${f?'':' aria-current="true"'}>All projects</a>`,
     ...slugs.map(s=>`<a href="#${at.files?'f':'p'}-${esc(s)}"${f===s?' aria-current="true"':''}>${all.some(t=>t.project===s&&live(t))?'<i class="dot"></i>':''}${esc(projectName(s))}</a>`)].join('');
-  $('pages').hidden=!f;
-  if(f)$('pages').firstElementChild.innerHTML=[['p','Tasks'],['f','Files']].map(([k,name])=>`<a href="#${k}-${esc(f)}"${(k==='f')===!!at.files?' aria-current="true"':''}>${name}</a>`).join('');
   $('files').hidden=!at.files;$('main').hidden=!!at.files;
   const newest=new Set([...list].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,shown)),keep=list.filter(t=>rank(t)||newest.has(t));
   $('older').hidden=at.files||shown===RECENT&&keep.length===list.length;
@@ -634,7 +690,7 @@ function show(i){
   if(i===at||!slides[i])return;
   unzoom(track.children[at]);if(slides[at]?.kind==='diagram')pick(track.children[at]);at=i;const r=slides[i];
   $('title').textContent=r.title||'';caption(r);
-  $('where').textContent=projectName(r.project)+(slides.length>1?`, ${i+1} of ${slides.length}`:'');$('prev').parentElement.hidden=slides.length<2;
+  $('where').textContent=projectName(r.project)+(r.twin?', updated '+ago(+r.updatedAt||0):slides.length>1?`, ${i+1} of ${slides.length}`:'');$('prev').parentElement.hidden=slides.length<2;
   $('prev').disabled=i===0;$('next').disabled=i===slides.length-1;
   try{history.replaceState(null,'',address(r))}catch{}
   stopStage();stopApp();
@@ -702,6 +758,7 @@ async function start(){
   db.collection('folders').limit(200).onSnapshot(s=>{                            // only the owner may read these: for anyone else there are no files
     folders=new Map(list(s).map(f=>[f.id,f]));got.folders=true;render();if(place().files)showFiles()},()=>{got.folders=true;if(place().files)showFiles()});
   on('projects',db.collection('projects').limit(200),v=>projects=new Map(v.map(p=>[p.id,p])));
+  on('roadmaps',db.collection('roadmaps').limit(200),v=>roads=new Map(v.map(r=>[r.id,r])));
   on('twins',db.collection('twins').limit(200),v=>twins=v);
   on('tasks',db.collection('tasks').orderBy('updatedAt','desc').limit(100),v=>tasks=v);
   on('results',db.collection('results').orderBy('createdAt','desc').limit(500),v=>results=v);
