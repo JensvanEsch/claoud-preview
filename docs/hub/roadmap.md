@@ -9,4 +9,4 @@
 - [x] **Browse every project's files**: Choose a branch and open any file. The copies are refreshed when Claude finishes work.
 - [x] **Diagrams you can read**: At most nine boxes. The Architecture tab explains a project from the whole down to its parts.
 - [ ] **A roadmap for each project** (now): Three projects have one. One project still waits for its goal from you.
-- [ ] **Projects keep it up to date**: Each project keeps these pages as short texts in its own folder, so a session only changes a line.
+- [ ] **Projects keep it up to date**: Each project keeps these pages as short texts in its own folder. A Claude in the background changes them, not the session at work.
