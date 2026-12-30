@@ -634,7 +634,7 @@ a{color:var(--link);text-underline-offset:3px}code{font:.88em var(--mono);backgr
 pre{background:var(--panel);padding:12px 14px;overflow-x:auto;font:13px/1.55 var(--mono)}pre code{background:none;padding:0;font:inherit}
 table{display:block;overflow-x:auto;border-collapse:collapse;font-size:15px}th,td{border-bottom:1px solid var(--rule);padding:7px 14px 7px 0;text-align:left;vertical-align:top}
 blockquote{border-left:1px solid var(--soft);padding-left:14px;color:var(--soft)}hr{border:0;border-top:1px solid var(--rule);margin:2em 0}
-img{height:auto;background:#fff}input{margin-right:6px}`;
+img{height:auto;background:#fff}.drawn{margin:0 0 1.4em}.drawn svg{display:block;margin:auto}input{margin-right:6px}`;
 async function showProse(box,f,e,text,mine){
   await Promise.all([script(CDN+'marked@12.0.2/marked.min.js'),script(CDN+'dompurify@3.5.0/dist/purify.min.js')]);if(!mine())return;
   text=text.replace(/^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/,(_,head)=>'```yaml\n'+head+'\n```\n');
@@ -650,7 +650,12 @@ async function showProse(box,f,e,text,mine){
     i.removeAttribute('src');
     if(type)content(f,to).then(c=>{if(mine())i.src=url(c,type)}).catch(()=>{});else i.replaceWith(i.alt?`[${i.alt}]`:'')}
   const host=document.createElement('div'),root=host.attachShadow({mode:'open'}),style=document.createElement('style'),body=document.createElement('div'),frame=document.createElement('div');
-  style.textContent=PROSE;body.className='text';body.append(clean);root.append(style,body);frame.className='md';frame.append(host);box.replaceChildren(frame)}
+  style.textContent=PROSE;body.className='text';body.append(clean);root.append(style,body);frame.className='md';frame.append(host);box.replaceChildren(frame);
+  for(const c of body.querySelectorAll('pre>code'))try{                                              // the texts in docs/hub hold their diagrams as data
+    if(!/^\{\s*"type":\s*"(flow|sequence|timing)"/.test(c.textContent))continue;
+    const spec=JSON.parse(c.textContent),e=await elk();if(!mine())return;if(HubDiagram.check(spec).length)continue;
+    const d=await HubDiagram.draw(spec,{width:body.clientWidth,least:1,elk:e}),to=document.createElement('div');if(!mine())return;
+    to.className='drawn';d.svg.setAttribute('aria-label','Diagram');to.append(d.svg);c.parentNode.replaceWith(to)}catch{}}          // then the data stays
 async function showPdf(box,c,mine){
   await script(CDN+'pdfjs-dist@3.11.174/build/pdf.min.js');if(!mine())return;
   pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';

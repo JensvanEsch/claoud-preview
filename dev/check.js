@@ -26,7 +26,7 @@ function sampleFolder() {
   let body = '%PDF-1.4\n%\xff\xff\xff\xff\n'; const at = pdf.map((o, i) => { const n = body.length; body += `${i + 1} 0 obj${o}endobj\n`; return n; }), x = body.length;
   body += `xref\n0 6\n0000000000 65535 f \n${at.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>startxref\n${x}\n%%EOF`;
   put('README.md', '---\nname: arm\n---\n# Sample arm\n\nRead the [wiring notes](docs/wiring%20notes.md#pins) or [the site](https://example.com).\n\n![Plot](docs/plot.png)\n\n- [x] Bracket\n- [ ] Cable\n\n| Joint | Torque |\n|---|---|\n| Shoulder | 12 Nm |\n\n<img src=x onerror="document.title=\'hacked\'"><script>document.title="hacked"</script><style>body{display:none}</style><form><input name=a></form>[bad](javascript:document.title=1)\n');
-  put('docs/wiring notes.md', '# Wiring notes\n\nBack to the [readme](../README.md).\n');
+  put('docs/wiring notes.md', '# Wiring notes\n\nBack to the [readme](../README.md).\n\n```json\n{"type": "flow",\n "nodes": [{"id": "a", "label": "Plug"}, {"id": "b", "label": "Socket"}],\n "links": [{"from": "a", "to": "b"}]}\n```\n\n```json\n{"type": "flow", "nodes": []}\n```\n');
   put('docs/plot.png', fs.readFileSync(path.join(blobs, 'img1'))); put('docs/hub.svg', fs.readFileSync(path.join(blobs, 'svg1')));
   put('docs/guide.pdf', Buffer.from(body, 'latin1')); put('cad/bracket.stl', box); put('cad/bracket.step.zip', Buffer.from([80, 75, 3, 4, 0, 0, 1, 2]));
   put('src/firmware/motor/main.cpp', '#include <cstdio>\n// drive the motor\nint main() {\n  const char *s = "<b>&amp;";\n  printf("%s\\n", s);\n  return 0;\n}\n');
@@ -153,10 +153,7 @@ function mock(copy) {
   const check = (name, ok) => { console.log((ok ? 'ok    ' : 'FAIL  ') + name); if (!ok) failed++; };
   check('copy: keeps passwords, keys, ignored files and the address of origin out', !/hunter2|BEGIN RSA|ignored|secret-token|root:/.test(all) && /may hold a password/.test(sample.one.said) && !/build\/out/.test(all));
   check('copy: a second copy brings only what changed', sample.two.files === 2 && Object.keys(sample.two.record.packs).length === Object.keys(sample.one.record.packs).length && /delete these files/.test(sample.two.said) && sample.two.record.changed === 1);
-  const rules = fs.readFileSync(path.join(__dirname, '../plugin/skills/preview-hub/SKILL.md'), 'utf8'), example = JSON.parse(/```json\n(\{"intro"[\s\S]*?)\n```/.exec(rules)[1]);
-  const drawn = a => { const f = path.join(os.tmpdir(), `hub-architecture-${process.pid}.json`); fs.writeFileSync(f, JSON.stringify(a)); try { return String(execFileSync('node', [path.join(__dirname, '../plugin/skills/preview-hub/scripts/draw.js'), f], { stdio: 'pipe' })); } catch (e) { return String(e.stdout); } finally { fs.rmSync(f); } };
-  check('architecture: the example in the rules passes', /content is fine/.test(drawn(example)));
-  check('architecture: refuses a part that is not a box, and one that goes no deeper', /not a box in the first diagram/.test(drawn({ ...example, parts: [{ ...example.parts[0], id: 'x' }] })) && /goes no deeper/.test(drawn({ ...example, parts: [{ id: 'valve', text: 'It opens.' }] })));
+  require('./check-pages.js')(check);
   const { grip, alone, full, merged, kept } = sample, gone = x => x.ops.slice(1).map(o => o.path + ' ' + o.ifVersion).join();
   check('branches: another branch is copied without checking it out', grip.record.branch === 'feature/grip' && grip.ops[0].path === 'folders/arm--feature-grip' && grip.record.changed === 0 && /return 7/.test(all) && /grip\/\.env \(may hold a password/.test(grip.said) && grip.record.changedAt > sample.one.record.changedAt);
   check('branches: it asks for main when the hub has none, or an older one', /no copy of main/.test(alone.said) && !/copy of main\./.test(grip.said) && !/copy of main\./.test(sample.one.said));
@@ -274,6 +271,7 @@ function mock(copy) {
     check(name + ': nothing in it runs', await page.title() === 'Preview hub' && await md.locator('script,form,style:not(:first-child)').count() === 0 && await md.locator('a:has-text("bad")').getAttribute('href') === null);
     await page.click('.doing button:has-text("Show source")'); check(name + ': its source', /onerror=/.test(await page.locator('.src').innerText())); await page.click('.doing button:has-text("Show page")');
     await md.locator('a:has-text("wiring")').click(); await page.waitForTimeout(400); check(name + ': a link between files works', await text('#file h2') === 'wiring notes.md');
+    await md.locator('.drawn svg').waitFor(); await page.waitForTimeout(200); await shot('drawn'); check(name + ': a diagram in a text is drawn, a wrong one stays text', await md.locator('.drawn svg').count() === 1 && /Plug.*Socket/.test(await md.locator('.drawn').textContent()) && /"nodes": \[\]/.test(await md.locator('pre').innerText()) && await fits());
     await toList(); await openPath('plot.png'); check(name + ': picture', /\d+ × \d+ pixels/.test(await text('.doing')) && await fits());
     await toList(); await openPath('hub.svg'); check(name + ': drawing', await page.locator('.sheet img').evaluate(i => i.naturalWidth > 0));
     await toList(); await openPath('bracket.stl'); await page.waitForSelector('.turn canvas', { timeout: 20000 }); await page.waitForTimeout(300); await shot('stl'); check(name + ': 3D part with its size', /40 × 30 × 12/.test(await text('.doing')));
