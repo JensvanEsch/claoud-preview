@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Preview hub</title>
-<meta name="claude:search" content="A private results page for coding projects. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. A Files view per project shows its whole folder: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
+<meta name="claude:search" content="A private results page for coding projects. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. The digital twins and simulators of all projects stay at the top, one tap away. A Files view per project shows its whole folder: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -31,6 +31,16 @@ nav a[aria-current]{background:var(--mint);border-color:var(--mint);color:var(--
 #pages .wrap{padding-block:14px 0}
 #pages a{background:var(--card);border-color:var(--rule)}
 #pages a[aria-current]{background:var(--mint);border-color:var(--ink)}
+
+/* The digital twins: at the top of every view, whatever happens to the tasks below */
+#twins{padding-top:16px}
+#twins h2{margin:0 0 6px;font-size:14px;letter-spacing:0;color:var(--soft)}
+.twins{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:8px}
+.twins a{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px;background:var(--card);border:1px solid var(--ink);border-radius:8px;text-decoration:none}
+.twins a:hover{background:var(--tint)}
+.twins svg{flex:none;width:42px;height:42px;padding:8px;border-radius:6px;background:var(--mint)}
+.twins strong{display:block;font-weight:600;font-size:15px;line-height:1.25;overflow-wrap:break-word}
+.twins small{display:block;margin-top:2px;font-size:13px;line-height:1.3;color:var(--soft)}
 
 /* One prompt: what was asked, where it stands, and its results */
 #main{display:grid;gap:16px;padding-block:16px 24px}
@@ -176,7 +186,7 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 .slide .wait a{display:block;padding:12px;color:#fff;font-weight:500;text-underline-offset:3px}
 .cap{padding:10px 16px max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start}
 .cap strong{font-weight:600;font-size:18px;line-height:1.25}
-.cap p{color:#d5dcde;font-size:15px;max-width:110ch;max-height:22vh;overflow:auto}
+.cap p{grid-column:1;color:#d5dcde;font-size:15px;max-width:110ch;max-height:22vh;overflow:auto}
 .cap .step{display:flex;grid-row:1/3;grid-column:2}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 </style>
@@ -185,6 +195,7 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 <div class="top"><header><div class="wrap"><h1>Preview hub</h1><claude-share></claude-share></div></header>
 <nav aria-label="Projects" hidden><div class="wrap" id="projects"></div></nav></div>
 <nav aria-label="Pages of this project" id="pages" hidden><div class="wrap"></div></nav>
+<section id="twins" class="wrap" aria-label="Digital twins" hidden><h2></h2><div class="twins"></div></section>
 <section id="files" aria-label="Files" hidden><div class="wrap folder">
   <div class="side"><p class="about" id="about"></p>
     <input id="find" type="search" placeholder="Find a file" aria-label="Find a file" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -212,6 +223,7 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
    projects/{slug} {name}
    tasks/{id}      {project,title,state:'working'|'needs-you'|'done',now,steps:[{text,done}],sessionUrl,startedAt,updatedAt}
    results/{id}    {project,task,kind:'diagram'|'image'|'schematic'|'model'|'output'|'app',title,caption,diagram,asset,text,artifact,createdAt}
+   twins/{id}      {project,title,caption,artifact,updatedAt}: a digital twin, an app that always shows at the top
    folders/{slug}  {index,packs:{key:asset},files,bytes,branch,commit,changed,repo,copiedAt}: a copy of the project folder,
                    made by plugin/skills/preview-hub/scripts/copy_folder.py. Only the owner of this page may read these */
 const $=id=>document.getElementById(id);
@@ -219,7 +231,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const blob=id=>'/_blob/'+encodeURIComponent(id);
 const KINDS={diagram:'Diagram',image:'Image',schematic:'Schematic',model:'3D model',output:'Output',app:'Interactive'};
 const QUIET=45*60e3;                       // a "working" task silent for this long is no longer shown as live
-let projects=new Map(),folders=new Map(),tasks=[],results=[],got={tasks:false,results:false},stale=false;
+let projects=new Map(),folders=new Map(),tasks=[],results=[],twins=[],got={tasks:false,results:false},stale=false;
 const RECENT=3;let shown=RECENT;              // the newest prompts that show; what is live or waits for the user always does
 const cards=new Map();
 
@@ -274,9 +286,16 @@ function story(t,lead,filtered){                                             // 
 function note(title,text){const d=document.createElement('div');d.className='wrap note';
   const h=document.createElement('h2'),p=document.createElement('p');h.textContent=title;p.textContent=text;d.append(h,p);$('main').replaceChildren(d)}
 function ticks(){for(const e of document.querySelectorAll('time[data-t]'))e.textContent=ago(+e.dataset.t)}
+let shelved;
+function shelf(f){                                                             // in a fixed order, so that each keeps its place
+  const list=twins.filter(t=>!f||t.project===f).sort((a,b)=>projectName(a.project).localeCompare(projectName(b.project))||String(a.title).localeCompare(String(b.title)));
+  const html=list.map(t=>`<a href="#t-${esc(t.id)}">${APP}<span><strong>${esc(t.title)}</strong><small>${esc(projectName(t.project))}, updated <time data-t="${+t.updatedAt||0}"></time></small></span></a>`).join('');
+  $('twins').hidden=!list.length;if(html===shelved)return;
+  $('twins').firstElementChild.textContent=list.length>1?'Digital twins':'Digital twin';$('twins').lastElementChild.innerHTML=shelved=html;ticks()}
 function render(){
+  const at=place(),f=at.project;shelf(f);
   if(!got.tasks||!got.results)return;
-  const at=place(),f=at.project,all=allTasks(),list=all.filter(t=>!f||t.project===f);
+  const all=allTasks(),list=all.filter(t=>!f||t.project===f);
   const slugs=[...new Set([...all.map(t=>t.project),...folders.keys()])];
   $('projects').parentElement.hidden=slugs.length<2&&!f;
   $('projects').innerHTML=[`<a href="#all"${f?'':' aria-current="true"'}>All projects</a>`,
@@ -615,18 +634,19 @@ function show(i){
   if(i===at||!slides[i])return;
   unzoom(track.children[at]);if(slides[at]?.kind==='diagram')pick(track.children[at]);at=i;const r=slides[i];
   $('title').textContent=r.title||'';caption(r);
-  $('where').textContent=`${projectName(r.project)}, ${i+1} of ${slides.length}`;
+  $('where').textContent=projectName(r.project)+(slides.length>1?`, ${i+1} of ${slides.length}`:'');$('prev').parentElement.hidden=slides.length<2;
   $('prev').disabled=i===0;$('next').disabled=i===slides.length-1;
-  try{history.replaceState(null,'','#r-'+r.id)}catch{}
+  try{history.replaceState(null,'',address(r))}catch{}
   stopStage();stopApp();
   if(r.kind==='diagram'&&track.children[i].fit!==track.children[i].clientHeight)drawSlide(i);     // a longer caption leaves it less room
   if(r.kind==='app')startApp(track.children[i],r);
   if(r.kind==='model'){const el=track.children[i];startStage(el,r).catch(e=>{const p=document.createElement('p');p.className='wait';p.textContent=e.message||'This model could not be shown';el.replaceChildren(p)})}}
 function go(i){if(slides[i])track.scrollTo({left:i*track.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
-function open(id){
-  const r=results.find(x=>x.id===id);if(!r)return;
+const address=r=>(r.twin?'#t-':'#r-')+r.id;
+function open(h){                                                              // #r-{result}, among the others of its task, or #t-{twin}
+  const id=h.slice(3),t=h[1]==='t'&&twins.find(x=>x.id===id),r=t?{...t,kind:'app',twin:true}:results.find(x=>x.id===id);if(!r)return;
   stopStage();stopApp();
-  slides=results.filter(x=>x.task===r.task);at=-1;
+  slides=t?[r]:results.filter(x=>x.task===r.task);at=-1;
   track.innerHTML=slides.map(slideHTML).join('');
   if(!$('view').open)$('view').showModal();
   const i=slides.indexOf(r);track.scrollTo({left:i*track.clientWidth,behavior:'instant'});show(i);slides.forEach((_,k)=>k!==i&&drawSlide(k))}
@@ -663,7 +683,7 @@ addEventListener('keydown',e=>{if(!$('view').open){
 /* ---------- routing and data ---------- */
 function route(){
   const h=location.hash;
-  if(h.startsWith('#r-')){if(got.tasks&&got.results&&slides[at]?.id!==h.slice(3))open(h.slice(3));return}
+  if(/^#[rt]-/.test(h)){if((h[1]==='t'?got.twins:got.tasks&&got.results)&&!(slides[at]&&address(slides[at])===h))open(h);return}
   back=h||'#all';shut();render();place().files?showFiles():leaveFiles()}
 addEventListener('hashchange',route);
 $('older').onclick=()=>{shown=shown===RECENT?1e9:RECENT;render()};
@@ -678,10 +698,11 @@ async function start(){
   const on=(name,q,put)=>q.onSnapshot(s=>{
     put(list(s));const first=!got[name];got[name]=true;
     if(!s.metadata.fromCache){clearTimeout(late);if(stale){stale=false;foot()}}
-    render();if(first&&location.hash.startsWith('#r-'))route()},fail);
+    render();if(first&&/^#[rt]-/.test(location.hash))route()},fail);
   db.collection('folders').limit(200).onSnapshot(s=>{                            // only the owner may read these: for anyone else there are no files
     folders=new Map(list(s).map(f=>[f.id,f]));got.folders=true;render();if(place().files)showFiles()},()=>{got.folders=true;if(place().files)showFiles()});
   on('projects',db.collection('projects').limit(200),v=>projects=new Map(v.map(p=>[p.id,p])));
+  on('twins',db.collection('twins').limit(200),v=>twins=v);
   on('tasks',db.collection('tasks').orderBy('updatedAt','desc').limit(100),v=>tasks=v);
   on('results',db.collection('results').orderBy('createdAt','desc').limit(500),v=>results=v);
   usage()}
