@@ -141,7 +141,7 @@ You give the boxes and arrows as data, and the hub draws them: the same style ev
 
 How to keep it readable:
 - At most 9 boxes, 12 arrows and 3 groups. If you need more, you are answering two questions, or drawing the code instead of the idea. Merge boxes that the user does not need apart.
-- A label is what a part does or is, in at most 24 characters and everyday words: "Times the cups", not `coffee_module`. No function names, file names, pins, addresses or ports in the picture.
+- A label is what a part does or is, in at most 24 characters and everyday words: "Times the valves", not `valve_ctrl`. No function names, file names, pins, addresses or ports in the picture.
 - Those details belong in `more`, at most 300 characters. The user sees them on tapping the box.
 - Label the arrows with what goes along them, in one to three words.
 - Rules, exceptions and numbers are sentences: put the one that matters in the caption.
