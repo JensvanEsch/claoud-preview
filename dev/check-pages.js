@@ -19,7 +19,7 @@ module.exports = check => {
     git('init', '-q', '-b', 'main'); git('remote', 'add', 'origin', 'https://github.com/sample/Greenhouse.git'); save();
     const has = (r, t) => r.said.includes(t);
 
-    for (const n of ['roadmap', 'architecture', 'twins']) { const name = n === 'twins' ? 'apps' : n, x = pages[n].read(guide(name)); check(`pages: the ${n} in the guide passes, and survives a round trip`, !pages[n].check(x).length && JSON.stringify(pages[n].read(pages[n].write(x))) === JSON.stringify(x)); }
+    for (const n of ['roadmap', 'architecture', 'software', 'twins']) { const name = n === 'twins' ? 'apps' : n, x = pages[n].read(guide(name)); check(`pages: the ${n} in the guide passes, and survives a round trip`, !pages[n].check(x).length && JSON.stringify(pages[n].read(pages[n].write(x))) === JSON.stringify(x)); }
 
     // The rules: short for the session, and every guide and script that they name is there
     const plugin = path.join(SKILL, '../..'), all = ['agents/hub.md', 'skills/preview-hub/SKILL.md', ...fs.readdirSync(SKILL + '/guides').map(f => 'skills/preview-hub/guides/' + f)].map(f => [f, fs.readFileSync(path.join(plugin, f), 'utf8')]);
@@ -33,6 +33,9 @@ module.exports = check => {
     const none = run([]); check('pages: a project with nothing says so and writes nothing', none.ok && !none.writes.length && !fs.existsSync(file('roadmap')) && has(none, 'no record of it'));
     const first = run(hub); check('pages: missing texts are made from the hub', first.ok && !first.writes.length && has(first, 'Made from the hub: docs/hub/roadmap.md, docs/hub/architecture.md, docs/hub/twins.md') && /Goal:\*\* A greenhouse/.test(text('roadmap')) && /## Opens the valve/.test(text('architecture')) && !/Not ours/.test(text('roadmap')));
     save(); const again = run(hub); check('pages: nothing to write when nothing changed', again.ok && !again.writes.length && again.said.split('up to date').length === 4);
+    fs.writeFileSync(file('software'), guide('software')); for (const f of ['main.py', 'settings.py', 'sensor.py']) fs.writeFileSync(path.join(root, 'src', f), '');
+    const soft = run([{ id: 'other', version: 1, data: { ...pages.software.read(guide('software')), updatedAt: 1 } }]); check('pages: the software layers give a record, with the uses as ids', soft.ok && soft.writes.length === 1 && soft.writes[0].path === 'software/greenhouse' && !soft.writes[0].ifVersion && soft.data[0].layers.length === 4 && JSON.stringify(soft.data[0].layers[0].modules[0].uses[0]) === '{"to":"water-rules","why":"asks what to do"}' && soft.data[0].layers[0].modules[0].text === 'Runs every 10 minutes.');
+    save(); check('pages: and nothing when they are on the hub', !run([{ id: 'greenhouse', version: 1, data: soft.data[0] }]).writes.length);
 
     // One line changes
     edit('roadmap', '- [ ] **Water one bed by itself** (now): The valve works on the bench. You still have to connect the hose.', '- [x] **Water one bed by itself**'); edit('roadmap', '**Water all three beds**', '**Water all three beds** (now): One valve left.');
@@ -55,6 +58,9 @@ module.exports = check => {
     wrong('architecture', '"label": "Soil sensors"', '"label": "Soil sensors that measure water"', /Whole system: .*24/, 'a label that is too long');
     wrong('architecture', '"type": "flow",\n', '"type": "flow"\n', /Line \d+: this diagram is not valid JSON/, 'broken JSON');
     wrong('architecture', '- **Switching** (`src/valve.py`): GPIO 18, through a transistor.', '', /goes no deeper/, 'a part that goes no deeper');
+    wrong('software', 'Settings (limits per bed)', 'Limits (per bed)', /Line \d+: "Water rules" uses "Limits", which is not the name of a module/, 'a use of a module that is not there');
+    wrong('software', '`src/sensor.py`', '`src/gone.py`', /src\/gone\.py, which is not on this branch/, 'a module without its file');
+    wrong('software', ' Uses: Settings (limits per bed).', '', /"Settings" is not connected/, 'a module without a line');
     wrong('roadmap', '- [ ] **Run a week on its own**', '- [ ] Run a week on its own', /Line \d+: .*does not belong in a roadmap/, 'a stage in another form');
     wrong('roadmap', 'All valves work.', 'x'.repeat(161), /161 characters, at most 160/, 'a note that is too long');
     wrong('twins', 'https://claude.ai/artifact/', 'https://claude.ai.example.com/artifact/', /needs the link of its artifact/, 'a twin with another address');

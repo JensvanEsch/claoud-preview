@@ -1,6 +1,6 @@
 // Opens hub/index.html against invented data and saves screenshots, so the page can be checked before publishing.
 //   node dev/check.js <folder with blob files> <node_modules folder> <output folder>
-// ONLY=phone,files checks one screen and one part: screens phone, laptop, phone-dark; parts results, diagrams, files, branches, architecture, apps, twins, roadmap.
+// ONLY=phone,files checks one screen and one part: screens phone, laptop, phone-dark; parts results, diagrams, files, branches, architecture, software, apps, twins, roadmap.
 // The diagrams are drawn by the same diagram.js that is published next to the page.
 // Blob files used by the data below: img1 (PNG), svg1 (SVG), model1 (mesh2json.py output).
 // node_modules holds the libraries the page loads: elkjs@0.11.1, three@0.147.0, marked@12.0.2, dompurify@3.5.0,
@@ -76,6 +76,13 @@ function mock(copy) {
           { id: 'plan', title: 'Plans the movement of the arm', text: 'It turns a place in the kitchen into angles of the joints.', details: [{ name: 'Speed', text: 'At most 30 degrees a second, slower near the cup.', file: 'gone/plan.py' }],
             diagram: { type: 'flow', nodes: [{ id: 'place', label: 'Finds the cup', more: 'With the camera above the table.' }, { id: 'path', label: 'Chooses a path' }, { id: 'angles', label: 'Works out the angles', more: 'Inverse kinematics, 50 times a second.' }], links: [{ from: 'place', to: 'path', label: 'place' }, { from: 'path', to: 'angles', label: 'points' }] } },
           { id: 'motors', text: 'Three motors, one per joint.', diagram: { type: 'timing', lanes: [{ label: 'Shoulder', parts: [{ w: 1 }, { w: 2, on: true, text: '2 s' }] }, { label: 'Elbow', parts: [{ w: 2 }, { w: 1, on: true, text: '1 s' }] }] } }] },
+    },
+    software: {
+      alpha: { intro: 'The screen asks, the <b>planner</b> thinks, the drivers move.', updatedAt: now - 20 * min, layers: [
+        { title: 'Screen', text: 'What you touch.', modules: [{ id: 'menu', name: 'Menu', text: 'Shows <i>three</i> drinks.', file: 'src/firmware/motor/main.cpp', uses: [{ to: 'planner', why: 'asks for a drink' }, { to: 'log' }] }, { id: 'stop', name: 'Stop button', text: 'Stops at once.', file: 'src/old.txt', uses: [{ to: 'motors', why: 'cuts the power' }] }] },
+        { title: 'Movement', text: 'From a place to angles.', modules: [{ id: 'planner', name: 'Planner', text: 'Chooses a path.', file: 'src/empty.py', uses: [{ to: 'angles', why: 'one per point' }, { to: 'log' }] }, { id: 'angles', name: 'Angle solver', text: 'Inverse kinematics.', file: 'gone/angles.py', uses: [{ to: 'motors', why: 'sends angles' }] }] },
+        { title: 'Hardware', text: 'Talks to the outside.', modules: [{ id: 'motors', name: 'Motor driver', text: 'Three motors.', file: 'src/firmware/motor/pins.h', uses: [{ to: 'servo' }] }, { id: 'log', name: 'Log', text: 'Keeps a day.', file: 'data/log.csv', uses: [] }] },
+        { title: 'Outside the project', text: 'Bought.', modules: [{ id: 'servo', name: 'Servo library', text: 'Version 3.', uses: [] }] }] },
     },
     roadmaps: {
       alpha: { goal: 'An arm that <i>pours</i> tea by itself', updatedAt: now - 60 * min, stages: [{ title: 'Design the shoulder', state: 'done', note: 'Printed and measured.' }, { title: 'Move it on a computer', state: 'done' }, { title: 'Build the first arm', state: 'now', note: 'The bracket is being checked. Then print it.' }, { title: 'Teach it a <b>movement</b>', state: 'next', note: 'Needs the first arm.' }, { title: 'Pour water', state: 'next' }] },
@@ -167,7 +174,7 @@ function mock(copy) {
     check('diagram: refuses ' + what, says.test(problems(bad).join()));
   const screens = [['phone', { width: 390, height: 844 }, 'light'], ['laptop', { width: 1280, height: 800 }, 'light'], ['phone-dark', { width: 390, height: 844 }, 'dark']];
   // each screen is checked in parts at the same time, each in a page of its own
-  await Promise.all(screens.flatMap(s => ['results', 'diagrams', 'files', 'apps', 'twins', 'roadmap', 'branches', 'architecture'].map(part => [...s, part])).filter(s => (process.env.ONLY || '').split(',').filter(Boolean).every(o => o === s[0] || o === s[3])).map(async ([name, view, scheme, part]) => {
+  await Promise.all(screens.flatMap(s => ['results', 'diagrams', 'files', 'apps', 'twins', 'roadmap', 'branches', 'architecture', 'software'].map(part => [...s, part])).filter(s => (process.env.ONLY || '').split(',').filter(Boolean).every(o => o === s[0] || o === s[3])).map(async ([name, view, scheme, part]) => {
     const page = await browser.newPage({ viewport: view, colorScheme: scheme, hasTouch: name !== "laptop", deviceScaleFactor: +process.env.SCALE || 1 });
     page.setDefaultTimeout(10000);
     const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => { errors.push('dialog'); d.dismiss(); });
@@ -186,6 +193,7 @@ function mock(copy) {
       if (JSON.parse(fs.readFileSync(path.join(at, 'package.json'))).version !== version) throw Error(name + ' should be version ' + version);
       return r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(at, file)) });
     });
+    const soft = name === 'laptop' ? 'Software Architecture' : 'Software', twin = name === 'laptop' ? 'Digital twin' : 'Twin';
     const shot = async n => page.screenshot({ path: path.join(out, `${name}-${n}.png`) });
     const text = s => page.locator(s).innerText();
     await page.goto('http://hub.test/'); await page.waitForSelector('.hero img', { timeout: 20000 }); await page.waitForTimeout(500);
@@ -323,15 +331,35 @@ function mock(copy) {
     await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200);
     }
 
+    /* Software: the layers with their modules, and what uses what */
+    if (part === 'software') {
+    const phone = name !== 'laptop', drawn = () => page.waitForSelector('#soft .draw svg'), node = t => page.locator('#soft [data-key]', { hasText: t }), box = async l => l.boundingBox(), hash = () => page.evaluate(() => location.hash), told = page.locator('#soft .told');
+    await page.click('#projects a:has-text("Sample arm")'); await page.click('#pages a[href^="#s-"]'); await drawn(); await page.waitForTimeout(300); await shot('soft'); await page.screenshot({ path: path.join(out, `${name}-soft-all.png`), fullPage: true });
+    check(name + ': software: every module and line, without tasks', await page.locator('#soft [data-key]').count() === 7 && await page.locator('#soft [data-ends]').count() === 7 && !(await page.isVisible('#main')) && !(await page.isVisible('#arch')) && await page.locator('#pages a').nth(2).getAttribute('aria-current') === 'true');
+    const y = []; for (const t of ['Menu', 'Planner', 'Angle solver', 'Motor driver', 'Servo library']) y.push((await box(node(t))).y); check(name + ': software: the layers from top to bottom, and in a layer the user above what it uses', y.every((v, i) => !i || v > y[i - 1]));
+    check(name + ': software: no two modules over each other, readable, not too wide', await page.evaluate(() => { const b = [...document.querySelectorAll('#soft [data-key]')].map(e => e.getBoundingClientRect()); return b.every((p, i) => b.every((q, j) => i === j || p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top)) && [...document.querySelectorAll('#soft svg text')].every(t => t.getBoundingClientRect().height >= 13) && document.documentElement.scrollWidth <= innerWidth; }));
+    check(name + ': software: text stays text', (await text('#soft .say >> nth=0')) === 'The screen asks, the <b>planner</b> thinks, the drivers move.' && (await page.locator('.layer h2').allInnerTexts()).join('|') === 'Screen|Movement|Hardware|Outside the project');
+    await node('Planner').click(); await page.waitForTimeout(250); await shot('soft-told'); const says = await told.innerText();
+    check(name + ': software: a tap shows what it uses and what uses it', /Uses: Angle solver \(one per point\), Log\./.test(says) && /Used by: Menu \(asks for a drink\)/.test(says) && await page.locator('#soft .away[data-key]').count() === 3 && await hash() === '#s-alpha/planner');
+    const seen = await box(told); check(name + ': software: that is on the screen', seen.y >= 0 && seen.y + seen.height <= view.height);
+    check(name + ': software: other news leaves it as it is', await page.evaluate(() => { mockSend(); return document.querySelectorAll('#soft .away').length > 0; }) && await told.isVisible());
+    await node('Planner').click(); check(name + ': software: a second tap closes it', !(await told.isVisible()) && await page.locator('#soft .away').count() === 0 && await hash() === '#s-alpha');
+    await node('Log').focus(); await page.keyboard.press('Enter'); check(name + ': software: the keyboard works too', /Used by: Menu, Planner/.test(await told.innerText()));
+    await page.locator('.layer dt a', { hasText: 'Motor driver' }).click(); await page.waitForTimeout(900); const at = await box(node('Motor driver')); check(name + ': software: a name in the list goes to its box', at.y > 0 && at.y < view.height && /Stop button \(cuts the power\)/.test(await told.innerText()));
+    await page.reload(); await drawn(); await page.waitForTimeout(900); const again = await box(node('Motor driver')); check(name + ': software: so does its address', /Three motors/.test(await told.innerText()) && again.y > 0 && again.y < view.height);
+    await told.locator('a').click(); await page.waitForSelector('#file h2'); check(name + ': software: a module opens its file', await text('#file h2') === 'pins.h' && !(await page.isVisible('#soft')));
+    await page.click('#pages a[href^="#s-"]'); await drawn(); await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(250); check(name + ': software: a project without it says so', await hash() === '#s-beta' && /no software architecture of this project yet/.test(await text('#soft'))); await page.click('#projects a:has-text("All")');
+    }
+
     /* Architecture: the whole system first, then its parts */
     if (part === 'architecture') {
     const phone = name !== 'laptop', fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), node = (scope, t) => page.locator(`${scope} [data-key]`, { hasText: t }).first(), top = s => page.locator(s).first().evaluate(e => e.getBoundingClientRect().top),
       reached = s => page.locator(s).evaluate(e => Math.abs(e.getBoundingClientRect().top) < 30 || scrollY + innerHeight > document.documentElement.scrollHeight - 2 && e.getBoundingClientRect().top < innerHeight / 2);
     await page.click('#projects a:has-text("Sample arm")'); await page.waitForTimeout(200);
-    const tabs = page.locator('#pages a'); check(name + ': the tabs, in one row', (await tabs.allInnerTexts()).slice(0, 3).join() === 'Tasks,Architecture,Files' && new Set(await tabs.evaluateAll(a => a.slice(0, 3).map(e => e.offsetTop))).size === 1 && await fits());
+    const tabs = page.locator('#pages a'); check(name + ': the tabs, in one row', (await tabs.allInnerTexts()).slice(0, 4).join() === 'Tasks,Architecture,' + soft + ',Files' && new Set(await tabs.evaluateAll(a => a.slice(0, 4).map(e => e.offsetTop))).size === 1 && await fits());
     await page.evaluate(() => { const own = Object.entries(mockData.twins).filter(([, t]) => t.project === 'alpha').map(([k]) => k); own.slice(1).forEach(k => delete mockData.twins[k]); mockSend(); }); await page.waitForTimeout(200);
-    check(name + ': also with a digital twin', (await tabs.count()) === 4 && new Set(await tabs.evaluateAll(a => a.map(e => e.offsetTop))).size === 1 && await fits());
-    await page.click('#pages a:has-text("Architecture")'); await page.waitForFunction(() => document.querySelectorAll('#arch .draw svg').length === 3); await page.waitForTimeout(300); await shot('arch'); await page.screenshot({ path: path.join(out, `${name}-arch-all.png`), fullPage: true });
+    check(name + ': also with a digital twin', (await tabs.count()) === 5 && new Set(await tabs.evaluateAll(a => a.map(e => e.offsetTop))).size === 1 && await fits());
+    await page.click('#pages a[href^="#a-"]'); await page.waitForFunction(() => document.querySelectorAll('#arch .draw svg').length === 3); await page.waitForTimeout(300); await shot('arch'); await page.screenshot({ path: path.join(out, `${name}-arch-all.png`), fullPage: true });
     check(name + ': the whole system on top, without tasks or roadmap', await page.locator('#arch .whole svg [data-key]').count() === 5 && await top('.whole svg') < 420 && !(await page.isVisible('#main')) && !(await page.isVisible('#road')) && await tabs.nth(1).getAttribute('aria-current') === 'true');
     check(name + ': below it each part, then its details', (await page.locator('.part h2').allInnerTexts()).join('|') === 'Asks what you want|Plans the movement of the arm|Turns the joints' && await page.locator('.part').nth(1).evaluate(p => p.querySelector('.say').getBoundingClientRect().top < p.querySelector('dl').getBoundingClientRect().top) && (await top('.whole')) < (await top('.part')));
     check(name + ': readable and not wider than the screen', await fits() && await page.evaluate(() => [...document.querySelectorAll('#arch svg text')].every(t => t.getBoundingClientRect().height >= 14) && [...document.querySelectorAll('#arch svg')].every(s => s.getBoundingClientRect().right <= innerWidth)));
@@ -348,7 +376,7 @@ function mock(copy) {
     await node('.whole', 'Plans the').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(900); check(name + ': the keyboard works too', await page.evaluate(() => location.hash) === '#a-alpha/plan' && await reached('.part[data-part=plan]'));
     await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#arch .draw svg').length === 3); await page.waitForTimeout(500); check(name + ': its address opens on that part', await reached('.part[data-part=plan]'));
     await page.locator('.part dd a', { hasText: 'main.cpp' }).click(); await page.waitForSelector('.src'); check(name + ': a detail opens its file', await text('#file h2') === 'main.cpp' && !(await page.isVisible('#arch')));
-    await page.click('#pages a:has-text("Architecture")'); await page.waitForTimeout(300); await page.evaluate(() => { mockData.architectures.alpha.parts.pop(); mockData.architectures.alpha.intro = 'Now with two parts.'; mockSend(); }); await page.waitForTimeout(500); check(name + ': a new version replaces it', await page.locator('.part').count() === 2 && /two parts/.test(await text('.whole')));
+    await page.click('#pages a[href^="#a-"]'); await page.waitForTimeout(300); await page.evaluate(() => { mockData.architectures.alpha.parts.pop(); mockData.architectures.alpha.intro = 'Now with two parts.'; mockSend(); }); await page.waitForTimeout(500); check(name + ': a new version replaces it', await page.locator('.part').count() === 2 && /two parts/.test(await text('.whole')));
     await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(250); check(name + ': another project keeps the tab, and says when there is none', await page.evaluate(() => location.hash) === '#a-beta' && /no architecture of this project yet/.test(await text('#arch')));
     await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200); check(name + ': all projects show no architecture', !(await page.isVisible('#arch')) && await page.isVisible('#main'));
     }
@@ -417,12 +445,12 @@ function mock(copy) {
     check(name + ': every twin shows, also without a task, and text stays text', (await names()).join() === 'Sample arm simulator,Robot, first <b>move</b>');
     check(name + ': above the tasks, large enough to tap, not wider than the screen', (await row.boundingBox()).y < 160 && (await row.boundingBox()).y + (await row.boundingBox()).height <= (await page.locator('.story').first().boundingBox()).y && (await row.locator('a').first().boundingBox()).height >= 44 && (await row.boundingBox()).y < (await page.locator('#road').boundingBox()).y && await slim());
     check(name + ': no twin runs before it is opened', (await embeds()).calls.length === 0);
-    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(150); check(name + ': a project without a twin has only its pages', (await names()).join() === 'Tasks,Architecture,Files');
+    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(150); check(name + ': a project without a twin has only its pages', (await names()).join() === 'Tasks,Architecture,' + soft + ',Files');
     await page.click('#projects a:has-text("Sample arm")'); await page.waitForTimeout(150); await shot('twins-project');
-    check(name + ': a project shows only its own', (await names()).join() === 'Tasks,Architecture,Files,Digital twin' && new Set(await row.locator('a').evaluateAll(l => l.map(a => a.getBoundingClientRect().top))).size === 1);
+    check(name + ': a project shows only its own', (await names()).join() === 'Tasks,Architecture,' + soft + ',Files,' + twin && new Set(await row.locator('a').evaluateAll(l => l.map(a => a.getBoundingClientRect().top))).size === 1);
     await page.click('#pages a:has-text("Files")'); await page.waitForSelector('#tree a.row'); await page.waitForTimeout(300); await shot('twins-files');
-    check(name + ': also in its Files view', (await names()).join() === 'Tasks,Architecture,Files,Digital twin' && (await row.boundingBox()).y < 160 && await slim());
-    await page.click('#pages a:has-text("Digital twin")'); await page.waitForTimeout(700); await shot('twin');
+    check(name + ': also in its Files view', (await names()).join() === 'Tasks,Architecture,' + soft + ',Files,' + twin && (await row.boundingBox()).y < 160 && await slim());
+    await page.click('#pages a[href="#t-w2"]'); await page.waitForTimeout(700); await shot('twin');
     const call = (await embeds()).calls[0];
     check(name + ': one tap starts it from its link', (await embeds()).running === 1 && call.input.slug === 'https://claude.ai/artifact/SampleArm1' && await text('#title') === 'Sample arm simulator' && /simulated/.test(await text('#caption')));
     const under = await page.evaluate(() => ['title', 'caption'].map(i => document.getElementById(i).getBoundingClientRect())); check(name + ': the caption stands under the title', under[1].top >= under[0].bottom - 1 && Math.abs(under[1].left - under[0].left) < 1);

@@ -17,7 +17,7 @@ The session tells you what happened, not how to show it. That is your choice. Wh
 - Slug: `6a6b7fa2-c523-4ef7-a8f5-6e5e90c57ed5`
 - Guides and scripts: `${CLAUDE_PLUGIN_ROOT}/skills/preview-hub`. The guides call it `<skill folder>`.
 
-Six things belong on the page: the project's roadmap, what is going on now, results worth looking at, how the project works, its digital twins, and a copy of the project folder. It shows the last 3 tasks, plus any task that is live or waits for the user. One task stands for one prompt of the user.
+Seven things belong on the page: the project's roadmap, what is going on now, results worth looking at, how the project works, how its code is built, its digital twins, and a copy of the project folder. It shows the last 3 tasks, plus any task that is live or waits for the user. One task stands for one prompt of the user.
 
 Never publish a new page for a result, and never republish this one. Only its data changes. The one exception is an app: it gets one private artifact of its own, see `guides/apps.md`.
 
@@ -53,7 +53,7 @@ Ids use letters, digits and hyphens. Times are milliseconds since 1970: `date +%
 - `artifact`: the app's own link, for `app` only, exactly as publishing returned it: `https://claude.ai/artifact/…`. The hub refuses any other address
 - `createdAt`
 
-The other records are made by scripts, never by hand: `roadmaps`, `architectures` and `twins` from the texts in the project, `folders` from its files.
+The other records are made by scripts, never by hand: `roadmaps`, `architectures`, `software` and `twins` from the texts in the project, `folders` from its files.
 
 Changing a record that exists needs its current version as `ifVersion`. Each write returns the new version, so keep it for the next write. Use `update` to change some fields.
 
@@ -75,12 +75,13 @@ What stays on a project's page is written down in the project itself, in `docs/h
 |---|---|---|---|
 | `roadmap.md` | The route at the top | a stage is finished, or its note is no longer true | `guides/roadmap.md` |
 | `architecture.md` | The Architecture tab | parts were added, removed or connected differently | `guides/architecture.md` |
+| `software.md` | The Software Architecture tab: layers, modules and what uses what | a module was added, removed, moved or uses something else | `guides/software.md` |
 | `twins.md` | The twin buttons. It also tells you how to update each twin | the real thing behaves differently now, or a twin is new | `guides/apps.md` |
 
 Most prompts change none of them, or one line. Open only the text you change, and its guide only when you write that text for the first time or the script refuses it. Then:
 
 1. Commit the text, see "In the project folder".
-2. Read the collection it belongs to into a file, with `db_query`, `limit: 1000` and `as_file: true`: `roadmaps`, `architectures` or `twins`. For a project that lacks one of the texts, read all three.
+2. Read the collection it belongs to into a file, with `db_query`, `limit: 1000` and `as_file: true`: `roadmaps`, `architectures`, `software` or `twins`. For a project that lacks one of the texts, read all four.
 3. Run the script, with `--hub` for each file. The output folder must be new, and outside the project:
 
    ```bash
@@ -90,7 +91,7 @@ Most prompts change none of them, or one line. Open only the text you change, an
    It checks the text and names the records to write. It makes a missing text from the hub: commit that before you edit it. If the hub holds something your branch never had, it says how to merge.
 4. Write what it prints in one call to `db_write_files`. Without that tool, use `db_write` with the content of those files.
 
-If neither the project nor the hub has a text yet, write it now, also when the session says `only details`. Leave out what does not apply. In a repository that others can see, write nothing in these texts that the user would keep private.
+If neither the project nor the hub has a text yet, write it now, also when the session says `only details`. Leave out what does not apply, such as `software.md` in a project without code. In a repository that others can see, write nothing in these texts that the user would keep private.
 
 ## In the project folder
 

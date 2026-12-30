@@ -1,6 +1,6 @@
 # Preview hub
 
-One private web page that shows what Claude is working on in every project, with the diagrams, plots, images, feature output, 3D models and interactive apps it produces. It shows the last 3 prompts, plus whatever is running or waits for you; a button brings back the older ones. At the top, a roadmap shows where each project is and what it works towards, and every digital twin has a button. Every project also has an Architecture tab, which explains how it works from the whole down to its parts, and a Files view, to browse each branch and read every file. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
+One private web page that shows what Claude is working on in every project, with the diagrams, plots, images, feature output, 3D models and interactive apps it produces. It shows the last 3 prompts, plus whatever is running or waits for you; a button brings back the older ones. At the top, a roadmap shows where each project is and what it works towards, and every digital twin has a button. Every project also has an Architecture tab, which explains how it works from the whole down to its parts, a Software Architecture tab, which shows the layers and modules of its code, and a Files view, to browse each branch and read every file. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
 
 ![How it works](docs/how-it-works.svg)
 
@@ -15,7 +15,7 @@ One private web page that shows what Claude is working on in every project, with
 | `plugin/agents/hub.md` | That agent: what to post, what to keep up to date, and the record format. Its first lines set its model and the only tools it gets. |
 | `plugin/skills/preview-hub/guides/` | How to make each kind of page. The agent opens one only when it needs it. |
 | `plugin/skills/preview-hub/scripts/diagram.js` | Draws the diagrams. The page and the check below share this one file. |
-| `plugin/skills/preview-hub/scripts/draw.js` | Checks a diagram or an architecture, and previews it for phone and laptop before Claude posts it. |
+| `plugin/skills/preview-hub/scripts/draw.js` | Checks a diagram, an architecture or the software layers, and previews it for phone and laptop before Claude posts it. |
 | `plugin/skills/preview-hub/scripts/pages.js` | Turns the texts in a project's `docs/hub/` into its pages on the hub. |
 | `docs/hub/` | Those texts for this project itself. |
 | `plugin/skills/preview-hub/scripts/hub.mplstyle` | The look of plots: the hub's colours, and large text. |
@@ -86,6 +86,7 @@ What stays on a project's page is written down in the project itself:
 |---|---|
 | `docs/hub/roadmap.md` | The roadmap at the top |
 | `docs/hub/architecture.md` | The Architecture tab |
+| `docs/hub/software.md` | The Software Architecture tab |
 | `docs/hub/twins.md` | The buttons of the digital twins, and how to update each twin |
 
 Claude changes the text, and `pages.js` checks it and makes the page. So a session does not have to read the code again to update a page. You can also change a text yourself; it reaches the hub the next time Claude updates it. In the Files view the diagrams in these texts are drawn, and on GitHub you see their data. A project from before these texts existed gets them from the hub, the next time Claude works in it.
@@ -101,6 +102,12 @@ At the top of a project's Tasks page: the stages of the project, where it is now
 ## Architecture
 
 Each project has an Architecture tab that explains how it works, from the outside in. On top is one diagram of the whole system. Below it, every part has its own section: what it does, a diagram of what happens inside, and then the details, with links to the files. Tap a box in the top diagram to go to its section. Claude draws it from the code and the design documents, and updates it when parts are added, removed or connected differently. It has the same limits as other diagrams.
+
+## Software architecture
+
+Next to it, the Software Architecture tab shows how the code is built. One schematic has a band for each layer, from what starts things at the top to what everything rests on at the bottom. In it stand the modules, and an arrow points from each module to what it uses. Tap a module to see only its own lines, what uses it and why, and a link to its file. Below the schematic every layer is written out.
+
+Claude takes it from the imports and calls in the code, and updates it when a module is added, removed or connected differently. It holds at most 6 layers, 16 modules and 24 arrows. Lighter boxes are libraries and services outside the project. On a phone their arrows are left out when they do not fit; a tap still names them. The tab is called Software there, so that all tabs fit in one row.
 
 ## Digital twins
 

@@ -59,7 +59,7 @@ A second, cheaper Claude that starts once, when your prompt is done, for results
 
 Small programs that the hub agent runs before it posts something. They refuse a drawing that is too full, and they keep passwords out of the copy of your files.
 
-- **Pages from text** (`plugin/skills/preview-hub/scripts/pages.js`): Each project describes its roadmap, architecture and twins in docs/hub. This turns those texts into the pages, so nobody reads the code again.
+- **Pages from text** (`plugin/skills/preview-hub/scripts/pages.js`): Each project describes its roadmap, architecture, software and twins in docs/hub. This turns those texts into the pages, so nobody reads the code again.
 - **Drawings** (`plugin/skills/preview-hub/scripts/diagram.js`): The agent gives boxes and arrows, and this draws them in one style, to fit the screen.
 - **Check and preview** (`plugin/skills/preview-hub/scripts/draw.js`): Counts boxes and words, and makes a picture that the agent looks at first.
 - **Copy of a branch** (`plugin/skills/preview-hub/scripts/copy_folder.py`): Packs the files of one branch. Files that may hold a password are listed without their content.
@@ -70,7 +70,7 @@ Small programs that the hub agent runs before it posts something. They refuse a 
 A private database behind the page. Each kind of information has its own list, so sessions in different projects do not get in each other's way.
 
 - **What goes on**: Projects, tasks and results. The page shows the last three tasks and keeps the rest.
-- **What stays**: One roadmap and one architecture per project, and every digital twin.
+- **What stays**: One roadmap, architecture and software architecture per project, and every digital twin.
 - **Files**: Pictures, 3D parts and the copies of your branches, at most five per project. There is room for about 950 MB.
 - **Two sessions at once**: A change is refused when someone else was first, so nothing is lost without a warning.
 
@@ -83,7 +83,7 @@ One web page without a server of its own. It listens for news and changes by its
  "nodes": [
    {"id": "listen", "label": "Listens for news", "more": "The database tells the page about every change. You never have to reload."},
    {"id": "pick", "label": "Picks what to show", "more": "The web address holds the project, the tab and the branch, so Back and a reload work."},
-   {"id": "tab", "label": "Fills the chosen tab", "more": "Tasks with the roadmap, Architecture, or Files: code, documents, pictures, PDFs and 3D parts."},
+   {"id": "tab", "label": "Fills the chosen tab", "more": "Tasks with the roadmap, Architecture, Software Architecture, or Files: code, documents, pictures, PDFs and 3D parts."},
    {"id": "twin", "label": "Opens a digital twin", "more": "Each twin is a private page of its own, that opens inside this one."}],
  "links": [
    {"from": "listen", "to": "pick", "label": "changes"},
