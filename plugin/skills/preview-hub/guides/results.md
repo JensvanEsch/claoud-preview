@@ -92,9 +92,6 @@ Upload `ripple.png` with `upload_asset` (`files: [{"path": "/abs/ripple.png", "n
     "project": "generator", "task": "generator-20270104-k3f9", "kind": "image",
     "title": "Torque ripple against air gap",
     "caption": "Ripple falls from 8% to 3% between 1 and 2 mm, then stays flat.",
-    "asset": "<opaque_id>", "createdAt": 1798999200000}},
-  {"op": "update", "path": "tasks/generator-20270104-k3f9", "ifVersion": 3, "data": {
-    "now": "The sweep is done. Now checking whether 2 mm still gives enough torque.",
-    "updatedAt": 1798999200000}}
+    "asset": "<opaque_id>", "createdAt": 1798999200000}}
 ]}
 ```

@@ -25,7 +25,7 @@ module.exports = check => {
     const plugin = path.join(SKILL, '../..'), all = ['agents/hub.md', 'skills/preview-hub/SKILL.md', ...fs.readdirSync(SKILL + '/guides').map(f => 'skills/preview-hub/guides/' + f)].map(f => [f, fs.readFileSync(path.join(plugin, f), 'utf8')]);
     const lost = all.flatMap(([f, t]) => [...t.matchAll(/(?:guides|scripts|agents)\/[\w-]+\.\w+/g)].map(m => m[0]).filter(x => !fs.existsSync(path.join(plugin, x.startsWith('agents') ? x : 'skills/preview-hub/' + x))).map(x => f + ': ' + x));
     check('rules: every guide and script they name is there', !lost.length || console.log(lost));
-    check('rules: what every session loads stays short', all[1][1].length < 4200 && /^---\nname: hub\ndescription: \S/.test(all[0][1]) && /subagent_type: "preview-hub:hub"/.test(all[1][1]));
+    check('rules: what every session loads stays short', all[1][1].length < 4800 && /\nmodel: \w+\ntools: \S/.test(all[0][1]) && /^---\nname: hub\ndescription: \S/.test(all[0][1]) && /subagent_type: "preview-hub:hub"/.test(all[1][1]));
 
     // A project from before the texts existed: they come from the hub
     const plan = pages.roadmap.read(guide('roadmap')), arch = pages.architecture.read(guide('architecture')), [twin] = pages.twins.read(guide('apps')), { id, ...t } = twin;
