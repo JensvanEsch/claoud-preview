@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Preview hub</title>
-<meta name="claude:search" content="A private results page for coding projects. It shows what Claude is working on now in each project, with the pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. Also known as a results viewer, project dashboard or gallery.">
+<meta name="claude:search" content="A private results page for coding projects. It shows what Claude is working on now in each project, with the pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. A Files view per project shows its whole folder: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
 <style>
@@ -49,6 +49,7 @@ h2{font:600 23px/1.15 var(--serif);text-wrap:balance;overflow-wrap:break-word;ma
 .steps li.at{color:var(--ink);font-weight:600}
 .steps svg{width:16px;height:16px;margin-top:3px}
 .session{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;color:var(--slate);font-weight:500;font-size:15px;text-underline-offset:3px}
+.links{display:flex;flex-wrap:wrap;gap:0 20px}
 
 /* Pictures */
 .pic{display:grid;place-items:center;overflow:hidden;background:var(--panel);aspect-ratio:4/3;position:relative}
@@ -78,6 +79,55 @@ h2{font:600 23px/1.15 var(--serif);text-wrap:balance;overflow-wrap:break-word;ma
 .note h2{font-size:32px;margin-bottom:10px}
 .more{display:block;margin:24px auto;min-height:44px;padding:0 20px;font:500 16px var(--sans);color:var(--ink);background:none;border:1px solid var(--ink);cursor:pointer}
 footer{color:var(--soft);font-size:14px;padding-block:22px 40px}
+
+/* Files of one project: the folder on the left, the open file on the right. A phone shows one of the two */
+.folder{display:grid;gap:0 36px;padding-block:18px 40px}
+.about{font-size:14px;color:var(--soft)}
+.about a{color:var(--slate);font-weight:500;text-underline-offset:3px;white-space:nowrap}
+#find{width:100%;height:44px;margin-block:12px 8px;padding:0 12px;border:1px solid var(--rule);border-radius:0;background:var(--bg);color:var(--ink);font:16px var(--sans)}
+#tree ul{list-style:none;margin:0;padding:0}
+.row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 8px 4px calc(8px + var(--d,0)*18px);border:0;background:none;color:inherit;font:15px/1.35 var(--sans);text-align:left;text-decoration:none;cursor:pointer}
+.row span{flex:1;overflow-wrap:anywhere}
+.row small{font-size:13px;color:var(--soft);white-space:nowrap}
+.row svg{flex:none;width:14px;height:14px;color:var(--soft);transition:transform .12s}
+.row[aria-expanded]{font-weight:500}.row[aria-expanded=true] svg{transform:rotate(90deg)}
+a.row{padding-left:calc(30px + var(--d,0)*18px)}
+.row:hover,.row[aria-current]{background:var(--panel)}.row[aria-current]{font-weight:600}
+.row.out span{color:var(--soft)}
+.found a.row{padding-left:8px}.found em{display:block;font-style:normal;font-size:13px;color:var(--soft)}
+#files .none{padding:12px 8px;color:var(--soft);font-size:15px}
+.steer{display:flex;align-items:center;position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--rule)}
+.steer p{flex:1;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steer a,.steer button,.doing button{display:flex;align-items:center;min-width:44px;min-height:44px;padding:0 10px;border:0;background:none;color:inherit;font:500 15px var(--sans);text-decoration:none;cursor:pointer}
+.steer svg{width:20px;height:20px;margin:auto}
+.steer button:disabled{opacity:.3;cursor:default}
+#file h2{overflow-wrap:anywhere;margin-top:14px}
+.doing{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;font-size:14px;color:var(--soft);min-height:44px}
+.doing button{color:var(--slate)}
+.code{display:grid;grid-template-columns:auto minmax(0,1fr);border-block:1px solid var(--rule);-webkit-text-size-adjust:100%}
+.code pre{margin:0;padding-block:12px;font:13px/1.55 var(--mono);tab-size:4}
+.code .nums{padding-inline:4px 12px;text-align:right;color:var(--soft);opacity:.75;user-select:none;-webkit-user-select:none}
+.code .src{padding-inline:4px 12px;overflow-x:auto}
+.hljs-comment,.hljs-quote,.hljs-meta{color:var(--soft)}
+.hljs-keyword,.hljs-selector-tag,.hljs-literal,.hljs-type,.hljs-tag .hljs-name{color:var(--slate);font-weight:600}
+.hljs-string,.hljs-number,.hljs-regexp,.hljs-symbol,.hljs-addition{color:light-dark(#2f6b3c,#93c99b)}
+.hljs-title,.hljs-attr,.hljs-attribute,.hljs-section,.hljs-variable,.hljs-built_in{color:light-dark(#8a4b10,#e5b27a)}
+.hljs-deletion{color:var(--redtext)}
+.sheet{overflow:auto;background:#fff;border:1px solid var(--rule);text-align:center;max-height:82vh}
+.sheet img{display:block;margin:auto;max-width:100%;cursor:zoom-in}
+.sheet.full img{max-width:none;cursor:zoom-out}
+.pages{display:grid;gap:12px}.pages canvas{display:block;width:100%;background:#fff;border:1px solid var(--rule)}
+.turn{position:relative;height:min(68vh,620px);background:var(--panel)}
+.turn canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.md{contain:paint;overflow:auto}
+#file video{width:100%;max-height:80vh;background:#000}#file audio{width:100%}
+@media(max-width:859px){#files.open .side,#files:not(.open) #file{display:none}#files.open .folder{padding-top:0}}
+@media(min-width:860px){
+  .folder{grid-template-columns:minmax(260px,3fr) 8fr;padding-top:0}
+  .side{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding-block:18px;scrollbar-width:thin}
+  .steer .toall{display:none}.steer p{padding-left:0}
+}
+@media(pointer:fine){.row{min-height:32px}}
 
 /* Full-screen viewer: dark in both themes, so the picture leads */
 html:has(dialog[open]){overflow:hidden}
@@ -114,6 +164,13 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 <body>
 <header><div class="wrap"><h1>Preview hub</h1><claude-share></claude-share></div></header>
 <nav aria-label="Projects" hidden><div class="wrap" id="projects"></div></nav>
+<nav aria-label="Pages of this project" id="pages" hidden><div class="wrap"></div></nav>
+<section id="files" aria-label="Files" hidden><div class="wrap folder">
+  <div class="side"><p class="about" id="about"></p>
+    <input id="find" type="search" placeholder="Find a file" aria-label="Find a file" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="tree"></div></div>
+  <div id="file"></div>
+</div></section>
 <main id="main"><div class="wrap note"><p>Loading your projects.</p></div></main>
 <button class="more" id="older" hidden>Show older tasks</button>
 <footer class="wrap" id="foot"></footer>
@@ -134,14 +191,15 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 /* Data written by Claude sessions through the preview-hub skill (see plugin/skills/preview-hub/SKILL.md):
    projects/{slug} {name}
    tasks/{id}      {project,title,state:'working'|'needs-you'|'done',now,steps:[{text,done}],sessionUrl,startedAt,updatedAt}
-   results/{id}    {project,task,kind:'image'|'schematic'|'model'|'output'|'app',title,caption,asset,text,artifact,createdAt} */
+   results/{id}    {project,task,kind:'image'|'schematic'|'model'|'output'|'app',title,caption,asset,text,artifact,createdAt}
+   folders/{slug}  {index,packs:{key:asset},files,bytes,branch,commit,changed,repo,copiedAt}: a copy of the project folder,
+                   made by plugin/skills/preview-hub/scripts/copy_folder.py. Only the owner of this page may read these */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const blob=id=>'/_blob/'+encodeURIComponent(id);
 const KINDS={image:'Image',schematic:'Schematic',model:'3D model',output:'Output',app:'Interactive'};
 const QUIET=45*60e3;                       // a "working" task silent for this long is no longer shown as live
-const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.147.0/';
-let projects=new Map(),tasks=[],results=[],got={tasks:false,results:false},stale=false,shown=12;
+let projects=new Map(),folders=new Map(),tasks=[],results=[],got={tasks:false,results:false},stale=false,shown=12;
 const cards=new Map();
 
 /* ---------- deriving the view ---------- */
@@ -159,7 +217,9 @@ function allTasks(){
   const seen=new Set(),list=[...tasks,...loose].filter(t=>!seen.has(t.id)&&seen.add(t.id));
   const rank=t=>live(t)||t.state==='needs-you'?1:0;
   return list.sort((a,b)=>rank(b)-rank(a)||b.updatedAt-a.updatedAt)}
-const filter=()=>location.hash.startsWith('#p-')?location.hash.slice(3):null;
+/* #p-{project}: its tasks. #f-{project}: its files. #v-{8 hex digits}-{project}: one file */
+function place(){const h=location.hash,v=/^#v-([0-9a-f]{8})-(.+)$/.exec(h);
+  return v?{project:v[2],files:true,file:v[1]}:h.startsWith('#f-')?{project:h.slice(3),files:true}:{project:h.startsWith('#p-')?h.slice(3):null}}
 
 /* An app is a private artifact of its own. Only a claude.ai artifact link is ever opened or embedded. */
 function appLink(r){
@@ -177,32 +237,37 @@ function pic(r){
 const shot=(r,hero)=>`<a class="shot${hero?' hero':''}" href="#r-${esc(r.id)}">${pic(r)}<strong>${esc(r.title)}</strong><span class="kind">${KINDS[r.kind]||'Result'}</span></a>`;
 const TICK='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-label="Done"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
 const RING='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-label="To do"><circle cx="8" cy="8" r="5"/></svg>';
-function story(t,lead){
+function story(t,lead,filtered){
   const rs=of(t),at=(t.steps||[]).findIndex(s=>!s.done);
   const state=live(t)?'<span class="state"><i class="dot"></i>Working now</span>'
     :t.state==='needs-you'?'<span class="state needs">Waiting for you</span>'
     :t.state==='working'?'<span class="state">No recent update</span>':'<span class="state">Done</span>';
   const steps=t.state!=='done'&&t.steps?.length?`<ol class="steps">${t.steps.map((s,i)=>`<li class="${i===at?'at':''}">${s.done?TICK:RING}<span>${esc(s.text)}</span></li>`).join('')}</ol>`:'';
   const link=/^https:\/\/claude\.ai\//.test(t.sessionUrl||'')?`<a class="session" href="${esc(t.sessionUrl)}">Open the session</a>`:'';
+  const files=!filtered&&folders.has(t.project)?`<a class="session" href="#f-${esc(t.project)}">Browse the files</a>`:'';
   const rest=lead?rs.slice(1):rs;
   return`<article class="story${lead?' lead':''}${rs.length?'':' solo'}"><div class="wrap"><div>
     <p class="meta"><b>${esc(projectName(t.project))}</b>${state}<time data-t="${+t.updatedAt||0}"></time></p>
-    <h2>${esc(t.title)}</h2>${t.now?`<p class="now">${esc(t.now)}</p>`:''}${steps}${link}</div>
+    <h2>${esc(t.title)}</h2>${t.now?`<p class="now">${esc(t.now)}</p>`:''}${steps}${link||files?`<p class="links">${link}${files}</p>`:''}</div>
     ${lead&&rs[0]?shot(rs[0],true):''}${rest.length?`<div class="strip">${rest.map(r=>shot(r)).join('')}</div>`:''}</div></article>`}
 function note(title,text){const d=document.createElement('div');d.className='wrap note';
   const h=document.createElement('h2'),p=document.createElement('p');h.textContent=title;p.textContent=text;d.append(h,p);$('main').replaceChildren(d)}
 function ticks(){for(const e of document.querySelectorAll('time[data-t]'))e.textContent=ago(+e.dataset.t)}
 function render(){
   if(!got.tasks||!got.results)return;
-  const all=allTasks(),f=filter(),list=all.filter(t=>!f||t.project===f);
-  const slugs=[...new Set(all.map(t=>t.project))];
+  const at=place(),f=at.project,all=allTasks(),list=all.filter(t=>!f||t.project===f);
+  const slugs=[...new Set([...all.map(t=>t.project),...folders.keys()])];
   $('projects').parentElement.hidden=slugs.length<2&&!f;
   $('projects').innerHTML=[`<a href="#all"${f?'':' aria-current="true"'}>All projects</a>`,
-    ...slugs.map(s=>`<a href="#p-${esc(s)}"${f===s?' aria-current="true"':''}>${all.some(t=>t.project===s&&live(t))?'<i class="dot"></i>':''}${esc(projectName(s))}</a>`)].join('');
-  $('older').hidden=list.length<=shown;
+    ...slugs.map(s=>`<a href="#${at.files?'f':'p'}-${esc(s)}"${f===s?' aria-current="true"':''}>${all.some(t=>t.project===s&&live(t))?'<i class="dot"></i>':''}${esc(projectName(s))}</a>`)].join('');
+  $('pages').hidden=!f;
+  if(f)$('pages').firstElementChild.innerHTML=[['p','Tasks'],['f','Files']].map(([k,name])=>`<a href="#${k}-${esc(f)}"${(k==='f')===!!at.files?' aria-current="true"':''}>${name}</a>`).join('');
+  $('files').hidden=!at.files;$('main').hidden=!!at.files;
+  $('older').hidden=at.files||list.length<=shown;
+  if(at.files)return ticks();
   if(!list.length)return note('Nothing here yet',f?'This project has no tasks on the hub.':'When Claude starts work in one of your projects, the task and its results appear here by themselves.');
   const nodes=list.slice(0,shown).map((t,i)=>{
-    const html=story(t,i===0);let c=cards.get(t.id);
+    const html=story(t,i===0,!!f);let c=cards.get(t.id);
     if(!c||c.html!==html){
       const box=document.createElement('template');box.innerHTML=html;
       const node=box.content.firstElementChild,old=c?.node.querySelector('.strip')?.scrollLeft;
@@ -219,8 +284,9 @@ function render(){
 
 /* ---------- 3D models ---------- */
 let three;
-const script=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error('The 3D viewer could not load'));document.head.append(s)});
-const loadThree=()=>three??=script(THREE_URL+'build/three.min.js').then(()=>script(THREE_URL+'examples/js/controls/OrbitControls.js')).catch(e=>{three=null;throw e});
+const CDN='https://cdn.jsdelivr.net/npm/',libs={};
+const script=src=>libs[src]??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete libs[src];s.remove();no(Error('The viewer for this kind of file could not load'))};document.head.append(s)});
+const loadThree=()=>three??=script(CDN+'three@0.147.0/build/three.min.js').then(()=>script(CDN+'three@0.147.0/examples/js/controls/OrbitControls.js')).catch(e=>{three=null;throw e});
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
 const meshes=new Map();
 function mesh(id){
@@ -260,11 +326,15 @@ async function thumb(el){
   catch(e){const s=document.createElement('small');s.textContent=e.message||'This model could not be shown';el.replaceChildren(s)}}
 const thumbs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){thumbs.unobserve(e.target);thumb(e.target)}},{rootMargin:'300px'});
 
-/* The one interactive 3D stage, moved to whichever slide is open */
+/* The one interactive 3D stage, moved to whichever slide or file is open */
 let stage;
 function stopStage(){if(!stage)return;stage.off=true;stage.ctl.dispose();stage.size.disconnect();stage.gl.dispose();stage.gl.forceContextLoss();stage.gl.domElement.remove();stage=null;$('reset').hidden=true}
 async function startStage(slide,r){
   const m=await mesh(r.asset);if(slides[at]!==r||!$('view').open)return;
+  mount(slide,m);$('reset').hidden=false;
+  if(m.size)caption(r,sizes(m.size)+' '+(m.unit||'units'))}
+const sizes=v=>v.map(n=>+n.toPrecision(4)).join(' × ');
+function mount(slide,m){
   stopStage();slide.replaceChildren();
   const gl=new THREE.WebGLRenderer({antialias:true,alpha:true});gl.setPixelRatio(Math.min(devicePixelRatio,2));slide.append(gl.domElement);
   const v=scene(m),ctl=new THREE.OrbitControls(v.cam,gl.domElement);ctl.enableDamping=true;ctl.dampingFactor=.12;
@@ -273,9 +343,192 @@ async function startStage(slide,r){
     if(!me.framed){v.frame(w/h);me.framed=true}else{v.cam.aspect=w/h;v.cam.updateProjectionMatrix()}};
   me.reset=()=>{v.frame(slide.clientWidth/slide.clientHeight);ctl.target.set(0,0,0);ctl.update()};
   me.size=new ResizeObserver(fit);me.size.observe(slide);fit();
-  const loop=()=>{if(me.off)return;ctl.update();gl.render(v.s,v.cam);requestAnimationFrame(loop)};loop();
-  $('reset').hidden=false;
-  if(m.size)caption(r,m.size.map(n=>+n.toPrecision(4)).join(' × ')+' '+(m.unit||'units'))}
+  const loop=()=>{if(me.off)return;ctl.update();gl.render(v.s,v.cam);requestAnimationFrame(loop)};loop()}
+
+/* ---------- files of a project ---------- */
+/* A copy is one index and a few packs. The index names every file and the pack that holds it; a pack is loaded when
+   one of its files is opened, and holds text as a string and anything else as {b: base64}. All of it is text to this page. */
+const kb=n=>n<1000?n+' B':n<1e6?Math.round(n/1e3)+' KB':+(n/1e6).toFixed(1)+' MB';
+const base=p=>p.slice(p.lastIndexOf('/')+1),dir=p=>p.slice(0,Math.max(0,p.lastIndexOf('/')));
+const ext=p=>/\.([^./]+)$/.exec(p)?.[1].toLowerCase()||'';
+const CHEVRON='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5.5 3l5 5-5 5"/></svg>';
+const OUT={secret:'Left out of the copy, because it may hold a password or a key.',large:'Left out of the copy, because it is too large.',repo:'This is a repository of its own, so its files are not part of this copy.'};
+const PICTURES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',bmp:'image/bmp',ico:'image/x-icon',svg:'image/svg+xml'};
+const MEDIA={mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',m4a:'audio/mp4'};
+const LANG={ino:'cpp',cu:'cpp',launch:'xml',urdf:'xml',xacro:'xml',sdf:'xml',srv:'plaintext',msg:'plaintext',cfg:'ini',conf:'ini',env:'ini',lock:'yaml',jsonc:'json',ipynb:'json',zsh:'bash'};
+let folder=null,opened={},turn=0,shownNo=0,urls=[],treeAt=0;
+
+const load=async id=>{const r=await fetch(blob(id));if(!r.ok)throw Error('This copy is no longer available. Reload the page.');return r.json()};
+async function getFolder(project){
+  const rec=folders.get(project);if(!rec)return null;
+  if(folder?.rec.index===rec.index)return folder;
+  const index=await load(rec.index);if(index.format!=='preview-folder/1')throw Error('This copy cannot be read');
+  const f={project,rec,files:new Map(),ids:new Map(),order:[],root:{path:'',dirs:new Map(),files:[]},packs:new Map()};
+  for(const e of index.files){
+    let h=0x811c9dc5;for(const c of new TextEncoder().encode(e.p))h=Math.imul(h^c,0x01000193)>>>0;   // FNV-1a: a short name for the address
+    while(f.ids.has(e.id=h.toString(16).padStart(8,'0')))h=h+1>>>0;
+    f.ids.set(e.id,e);f.files.set(e.p,e);
+    let n=f.root;const names=e.p.split('/');names.pop();
+    for(const name of names){if(!n.dirs.has(name))n.dirs.set(name,{name,path:n.path+name+'/',dirs:new Map(),files:[]});n=n.dirs.get(name)}
+    n.files.push(e)}
+  const by=k=>(a,b)=>k(a).localeCompare(k(b),undefined,{numeric:true});
+  (function sort(n){n.sub=[...n.dirs.values()].sort(by(d=>d.name));n.files.sort(by(e=>base(e.p)));n.sub.forEach(sort);f.order.push(...n.files)})(f.root);
+  return f}
+function pack(f,key){
+  if(!f.packs.has(key)){
+    if(f.packs.size>5)f.packs.delete(f.packs.keys().next().value);            // a phone has little memory
+    f.packs.set(key,load(f.rec.packs[key]).catch(e=>{f.packs.delete(key);throw e}))}
+  return f.packs.get(key)}
+async function content(f,e){const c=(await pack(f,e.k)).files[e.p];return typeof c==='string'?c:new Uint8Array(bytes(c.b))}
+const url=(c,type)=>{const u=URL.createObjectURL(new Blob([c],{type}));urls.push(u);return u};
+
+/* The folder */
+const link=e=>`#v-${e.id}-${folder.project}`;
+const row=(e,d,found)=>`<li><a class="row${e.x&&e.x!=='link'?' out':''}" style="--d:${d}" href="${esc(link(e))}" data-id="${e.id}"><span>${esc(base(e.p))}${found&&dir(e.p)?`<em>${esc(dir(e.p))}</em>`:''}</span><small>${e.x==='link'?'link':e.x==='repo'?'repository':kb(e.s)}</small></a></li>`;
+function branch(n,d){
+  return n.sub.map(s=>{
+    let name=s.name;while(s.sub.length===1&&!s.files.length){s=s.sub[0];name+='/'+s.name}   // a chain of single folders is one row
+    const on=opened[folder.project].has(s.path);
+    return`<li><button class="row" style="--d:${d}" aria-expanded="${on}" data-path="${esc(s.path)}">${CHEVRON}<span>${esc(name)}</span></button><ul>${on?branch(s,d+1):''}</ul></li>`}).join('')
+    +n.files.map(e=>row(e,d)).join('')}
+function drawTree(){
+  const q=$('find').value.trim().toLowerCase();
+  if(q){const hit=folder.order.filter(e=>e.p.toLowerCase().includes(q)).sort((a,b)=>base(b.p).toLowerCase().includes(q)-base(a.p).toLowerCase().includes(q));
+    $('tree').innerHTML=hit.length?`<ul class="found">${hit.slice(0,200).map(e=>row(e,0,true)).join('')}</ul>${hit.length>200?`<p class="none">${hit.length-200} more. Type more of the name.</p>`:''}`:'<p class="none">No file has that name.</p>'}
+  else $('tree').innerHTML=`<ul>${branch(folder.root,0)}</ul>`;
+  markTree()}
+function markTree(){const id=place().file;for(const a of $('tree').querySelectorAll('a.row'))if(a.dataset.id===id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')}
+$('find').addEventListener('input',()=>folder&&drawTree());
+$('tree').addEventListener('click',ev=>{
+  const b=ev.target.closest('button.row');if(!b)return;
+  const set=opened[folder.project],p=b.dataset.path,on=!set.has(p);on?set.add(p):set.delete(p);
+  b.setAttribute('aria-expanded',on);
+  let n=folder.root;for(const name of p.split('/').slice(0,-1))n=n.dirs.get(name);
+  b.nextElementSibling.innerHTML=on?branch(n,+b.style.getPropertyValue('--d')+1):'';markTree()});
+
+/* One file */
+const say=(box,text)=>{const p=document.createElement('p');p.className='none';p.textContent=text;box.replaceChildren(p)};
+const button=(name,act)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>act(b);return b};
+async function showCode(box,e,text,mine){
+  const LIMIT=300e3,cut=text.length>LIMIT?text.lastIndexOf('\n',LIMIT)+1||LIMIT:0,part=(cut?text.slice(0,cut):text).replace(/\r\n?/g,'\n').replace(/\n$/,'');
+  const code=document.createElement('code'),src=document.createElement('pre'),nums=document.createElement('pre'),out=document.createElement('div');
+  code.textContent=part;src.className='src';src.tabIndex=0;src.append(code);
+  nums.className='nums';nums.setAttribute('aria-hidden','true');nums.textContent=Array.from({length:part.split('\n').length},(_,i)=>i+1).join('\n');
+  out.className='code';out.append(nums,src);box.replaceChildren(out);
+  if(cut)box.append(button(`Show the whole file (${kb(e.s)})`,async()=>{code.textContent=text;nums.textContent=Array.from({length:text.split('\n').length},(_,i)=>i+1).join('\n');box.lastChild.remove()}));
+  if(part.length>150e3)return;
+  try{await script(CDN+'@highlightjs/cdn-assets@11.11.1/highlight.min.js');if(!mine())return;
+    const x=ext(e.p),name=base(e.p).toLowerCase(),lang=/^(gnu)?makefile/.test(name)?'makefile':/^sdkconfig/.test(name)?'ini':LANG[x]||x;
+    if(hljs.getLanguage(lang))code.innerHTML=hljs.highlight(part,{language:lang,ignoreIllegals:true}).value}catch{}}      // plain text will do
+const PROSE=`:host{display:block}*{box-sizing:border-box;max-width:100%}
+.text{max-width:76ch;font:16px/1.6 var(--sans);overflow-wrap:break-word;padding-block:4px 24px}
+h1,h2,h3,h4,h5,h6{font-family:var(--serif);font-weight:600;line-height:1.2;margin:1.5em 0 .5em}h1{font-size:28px;margin-top:.4em}h2{font-size:23px}h3{font-size:19px}h4,h5,h6{font-size:16px}
+p,ul,ol,pre,table,blockquote{margin:0 0 1em}ul,ol{padding-left:1.5em}li>p{margin-bottom:.4em}
+a{color:var(--slate);text-underline-offset:3px}code{font:.88em var(--mono);background:var(--panel);padding:.1em .3em}
+pre{background:var(--panel);padding:12px 14px;overflow-x:auto;font:13px/1.55 var(--mono)}pre code{background:none;padding:0;font:inherit}
+table{display:block;overflow-x:auto;border-collapse:collapse;font-size:15px}th,td{border-bottom:1px solid var(--rule);padding:7px 14px 7px 0;text-align:left;vertical-align:top}
+blockquote{border-left:1px solid var(--soft);padding-left:14px;color:var(--soft)}hr{border:0;border-top:1px solid var(--rule);margin:2em 0}
+img{height:auto;background:#fff}input{margin-right:6px}`;
+async function showProse(box,f,e,text,mine){
+  await Promise.all([script(CDN+'marked@12.0.2/marked.min.js'),script(CDN+'dompurify@3.5.0/dist/purify.min.js')]);if(!mine())return;
+  text=text.replace(/^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/,(_,head)=>'```yaml\n'+head+'\n```\n');
+  const clean=DOMPurify.sanitize(marked.parse(text),{RETURN_DOM_FRAGMENT:true,FORBID_TAGS:['style','form','button','textarea','select','option','video','audio','svg','math'],FORBID_ATTR:['style','color','bgcolor','background','srcset','id','name','class']});
+  const near=href=>{try{return f.files.get(decodeURIComponent(new URL(href,'http://x/'+e.p.split('/').map(encodeURIComponent).join('/')).pathname.slice(1)))}catch{}};
+  for(const i of clean.querySelectorAll('input'))i.type==='checkbox'?i.disabled=true:i.remove();
+  for(const a of clean.querySelectorAll('a')){
+    const h=a.getAttribute('href')||'',to=!h||/^([a-z][\w+.-]*:|\/\/|#)/i.test(h)?null:near(h);
+    if(to)a.setAttribute('href',link(to));else if(!/^https:\/\//i.test(h))a.removeAttribute('href')}
+  for(const i of clean.querySelectorAll('img')){
+    const h=i.getAttribute('src')||'',to=/^([a-z][\w+.-]*:|\/\/)/i.test(h)?null:near(h),type=to&&!to.x&&PICTURES[ext(to.p)];
+    if(/^data:image\//i.test(h))continue;
+    i.removeAttribute('src');
+    if(type)content(f,to).then(c=>{if(mine())i.src=url(c,type)}).catch(()=>{});else i.replaceWith(i.alt?`[${i.alt}]`:'')}
+  const host=document.createElement('div'),root=host.attachShadow({mode:'open'}),style=document.createElement('style'),body=document.createElement('div'),frame=document.createElement('div');
+  style.textContent=PROSE;body.className='text';body.append(clean);root.append(style,body);frame.className='md';frame.append(host);box.replaceChildren(frame)}
+async function showPdf(box,c,mine){
+  await script(CDN+'pdfjs-dist@3.11.174/build/pdf.min.js');if(!mine())return;
+  pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:c,isEvalSupported:false}).promise;if(!mine())return pdf.destroy();
+  const first=(await pdf.getPage(1)).getViewport({scale:1}),list=document.createElement('div');list.className='pages';
+  const seen=new IntersectionObserver(async es=>{for(const x of es){const cv=x.target;
+    if(!x.isIntersecting){if(cv.done){cv.done=false;cv.width=cv.height=0}continue}                 // far pages give their memory back
+    if(cv.done||!mine())continue;cv.done=true;
+    try{const p=await pdf.getPage(cv.no),v=p.getViewport({scale:1}),s=Math.min(2.5,list.clientWidth*Math.min(devicePixelRatio,2)/v.width),w=p.getViewport({scale:s});
+      cv.style.aspectRatio=v.width+'/'+v.height;cv.width=w.width;cv.height=w.height;await p.render({canvasContext:cv.getContext('2d'),viewport:w}).promise}catch{}}},{rootMargin:'900px'});
+  for(let n=1;n<=pdf.numPages;n++){const cv=document.createElement('canvas');cv.no=n;cv.style.aspectRatio=first.width+'/'+first.height;cv.setAttribute('role','img');cv.setAttribute('aria-label',`Page ${n} of ${pdf.numPages}`);list.append(cv);seen.observe(cv)}
+  box.replaceChildren(list);return pdf.numPages===1?'1 page':pdf.numPages+' pages'}
+function readStl(c){
+  let p;const d=typeof c==='string'?null:new DataView(c.buffer,c.byteOffset,c.byteLength),n=d&&d.byteLength>=84?d.getUint32(80,true):-1;
+  if(d&&d.byteLength>=84+50*n&&n>0){p=new Float32Array(n*9);for(let i=0;i<n;i++)for(let k=0;k<9;k++)p[i*9+k]=d.getFloat32(96+50*i+4*k,true)}
+  else{const t=d?new TextDecoder().decode(c):c,v=[];for(const m of t.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g))v.push(+m[1],+m[2],+m[3]);p=new Float32Array(v.slice(0,v.length-v.length%9))}
+  if(!p.length||!p.every(Number.isFinite))throw Error('This 3D file cannot be read');
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.computeBoundingBox();
+  return{parts:[{g,color:'#9dbccb',e:p.length<72e4?new THREE.EdgesGeometry(g,28):null}],size:g.boundingBox.getSize(new THREE.Vector3()).toArray()}}
+
+async function openFile(f,e,mine){
+  const box=document.createElement('div'),info=document.createElement('span'),doing=document.createElement('div'),at=f.order.indexOf(e);
+  $('file').innerHTML=`<div class="steer"><a class="toall" href="#f-${esc(f.project)}" aria-label="Back to all files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></a><p>${esc(dir(e.p)||projectName(f.project))}</p>
+    <button id="before" aria-label="Previous file"${at?'':' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button id="after" aria-label="Next file"${at<f.order.length-1?'':' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 9l7 7 7-7"/></svg></button></div><h2>${esc(base(e.p))}</h2>`;
+  doing.className='doing';doing.append(info);$('file').append(doing,box);
+  $('before').onclick=()=>step(-1);$('after').onclick=()=>step(1);
+  const about=(...x)=>{info.textContent=[kb(e.s),...x].filter(Boolean).join(', ')};
+  if(e.x==='link'){info.textContent='Link';return say(box,'This is a link to '+e.to)}
+  if(e.x==='repo')info.textContent='Repository';else about();
+  if(e.x)return say(box,OUT[e.x]||'This file is not part of the copy.');
+  say(box,'Loading the file.');
+  try{
+    const c=await content(f,e);if(!mine())return;
+    const x=ext(e.p),text=typeof c==='string'?c:null;
+    if(text!==null)doing.append(button('Copy text',async b=>{try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{b.textContent='Copying is not allowed here'}}));
+    const either=(name,nice)=>{let raw=false;                                                      // a drawn file that is also text
+      const b=button('Show source',async()=>{raw=!raw;b.textContent=raw?'Show '+name:'Show source';raw?await showCode(box,e,text,mine):await nice()});
+      doing.append(b);return nice().catch(()=>{b.remove();if(mine())return showCode(box,e,text,mine)})};
+    const picture=async()=>{const s=document.createElement('div'),i=new Image();s.className='sheet';i.alt=base(e.p);
+      i.onload=()=>mine()&&x!=='svg'&&about(`${i.naturalWidth} × ${i.naturalHeight} pixels`);i.onerror=()=>mine()&&say(box,'This picture cannot be shown.');
+      i.onclick=()=>s.classList.toggle('full');i.src=url(c,PICTURES[x]);s.append(i);box.replaceChildren(s)};
+    if(e.s===0)say(box,'This file is empty.');
+    else if(x==='svg'&&text!==null)await either('picture',picture);
+    else if(PICTURES[x]&&text===null)await picture();
+    else if(/^(md|markdown)$/.test(x)&&text!==null)await either('page',()=>showProse(box,f,e,text,mine));
+    else if(x==='stl'){await loadThree();if(!mine())return;const m=readStl(c),t=document.createElement('div');t.className='turn';box.replaceChildren(t);mount(t,m);about(sizes(m.size)+' in the units of the file');doing.append(button('Reset view',()=>stage?.reset()))}
+    else if(x==='pdf'&&text===null)about(await showPdf(box,c,mine));
+    else if(MEDIA[x]&&text===null){const v=document.createElement(MEDIA[x].startsWith('video')?'video':'audio');v.controls=true;v.playsInline=true;v.src=url(c,MEDIA[x]);box.replaceChildren(v)}
+    else if(text!==null)await showCode(box,e,text,mine);
+    else say(box,`This page cannot show ${x?'.'+x+' files':'this kind of file'}.`)}
+  catch(err){if(mine())say(box,err.message||'This file could not be shown')}}
+function step(n){const e=drawn.entry,to=e&&folder?.order[folder.order.indexOf(e)+n];
+  if(!to)return;try{history.replaceState(null,'',link(to))}catch{location.hash=link(to)}showFiles()}
+
+/* The view as a whole. A newer copy keeps the open folders, and the open file when it did not change */
+let drawn={};
+async function showFiles(){
+  const p=place(),me=++turn,mine=()=>turn===me,wide=matchMedia('(min-width:860px)').matches,first=drawn.project!==p.project;
+  $('files').classList.toggle('open',!!p.file);
+  if(first){closeFile();$('find').value='';$('tree').replaceChildren();$('about').textContent='';folder=null;drawn={project:p.project};treeAt=0}
+  const rec=folders.get(p.project);
+  $('find').hidden=!rec;
+  if(!rec){$('files').classList.remove('open');if(got.folders)say($('tree'),'There is no copy of this folder yet. Claude makes one when it finishes work in this project, or when you ask for it.');return}
+  $('about').innerHTML=`${rec.branch?`Branch ${esc(rec.branch)}, copied`:'Copied'} <time data-t="${+rec.copiedAt||0}"></time>.${+rec.changed?` ${+rec.changed} ${+rec.changed===1?'file was':'files were'} not committed yet.`:''}${/^[\w.-]+\/[\w.-]+$/.test(rec.repo||'')?` <a href="https://github.com/${esc(rec.repo)}">Open on GitHub</a>`:''}`;ticks();
+  try{
+    if(folder?.rec.index!==rec.index){if(!folder)say($('tree'),'Loading the folder.');const f=await getFolder(p.project);if(!mine())return;folder=f;opened[p.project]??=new Set();drawn.tree=null}
+    const e=p.file?folder.ids.get(p.file):wide?folder.root.files.find(x=>/^readme\.(md|txt)$/i.test(x.p)):null;
+    if(p.file&&e){const set=opened[p.project];let q='';for(const part of e.p.split('/').slice(0,-1)){q+=part+'/';if(!set.has(q)){set.add(q);drawn.tree=null}}}
+    if(!drawn.tree){drawTree();drawn.tree=true}else markTree();
+    const was=drawn.file,now=e?e.p+' '+(e.k||e.x):p.file?'gone':'';
+    drawn.entry=e;
+    if(was!==now){
+      closeFile();drawn.file=now;const no=shownNo;
+      const top=$('files').getBoundingClientRect().top+scrollY;
+      if(p.file&&!wide){if(!was)treeAt=scrollY;scrollTo(0,top)}else if(wide&&scrollY>top)scrollTo(0,top);
+      if(e)openFile(folder,e,()=>shownNo===no);
+      else if(p.file)say($('file'),'This file is not in the newest copy of the folder.');
+      else say($('file'),wide?'Choose a file on the left.':'');
+      if(!p.file&&!wide)scrollTo(0,treeAt)}
+    if(wide)$('tree').querySelector('[aria-current]')?.scrollIntoView({block:'nearest'})}
+  catch(err){if(mine())say($('tree'),err.message||'The folder could not be loaded')}}
+function closeFile(){shownNo++;drawn.file=null;stopStage();urls.splice(0).forEach(u=>URL.revokeObjectURL(u));$('file').replaceChildren()}
+function leaveFiles(){turn++;if(drawn.file!=null)closeFile()}
 
 /* ---------- interactive apps ---------- */
 /* The one running app, embedded live from its own artifact while its slide is open */
@@ -353,13 +606,14 @@ track.addEventListener('click',e=>{
   s.scrollLeft=x*w-s.clientWidth/2;s.scrollTop=y*w*b.height/b.width-s.clientHeight/2});
 $('prev').onclick=()=>go(at-1);$('next').onclick=()=>go(at+1);$('close').onclick=leave;$('reset').onclick=()=>stage?.reset();
 $('view').addEventListener('cancel',e=>{e.preventDefault();leave()});
-addEventListener('keydown',e=>{if(!$('view').open)return;if(e.key==='ArrowLeft'){e.preventDefault();go(at-1)}if(e.key==='ArrowRight'){e.preventDefault();go(at+1)}});
+addEventListener('keydown',e=>{if(!$('view').open){
+    if(place().file&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest?.('input,.src,.turn')&&/^[jk]$/.test(e.key))step(e.key==='j'?1:-1);return}if(e.key==='ArrowLeft'){e.preventDefault();go(at-1)}if(e.key==='ArrowRight'){e.preventDefault();go(at+1)}});
 
 /* ---------- routing and data ---------- */
 function route(){
   const h=location.hash;
   if(h.startsWith('#r-')){if(got.tasks&&got.results&&slides[at]?.id!==h.slice(3))open(h.slice(3));return}
-  back=h||'#all';shut();render()}
+  back=h||'#all';shut();render();place().files?showFiles():leaveFiles()}
 addEventListener('hashchange',route);
 $('older').onclick=()=>{shown+=12;render()};
 setInterval(()=>{if(!$('view').open)render()},60e3);
@@ -374,6 +628,8 @@ async function start(){
     put(list(s));const first=!got[name];got[name]=true;
     if(!s.metadata.fromCache){clearTimeout(late);if(stale){stale=false;foot()}}
     render();if(first&&location.hash.startsWith('#r-'))route()},fail);
+  db.collection('folders').limit(200).onSnapshot(s=>{                            // only the owner may read these: for anyone else there are no files
+    folders=new Map(list(s).map(f=>[f.id,f]));got.folders=true;render();if(place().files)showFiles()},()=>{got.folders=true;if(place().files)showFiles()});
   on('projects',db.collection('projects').limit(200),v=>projects=new Map(v.map(p=>[p.id,p])));
   on('tasks',db.collection('tasks').orderBy('updatedAt','desc').limit(100),v=>tasks=v);
   on('results',db.collection('results').orderBy('createdAt','desc').limit(500),v=>results=v);
