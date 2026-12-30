@@ -379,7 +379,7 @@ function pack(f,key){
     if(f.packs.size>5)f.packs.delete(f.packs.keys().next().value);            // a phone has little memory
     f.packs.set(key,load(f.rec.packs[key]).catch(e=>{f.packs.delete(key);throw e}))}
   return f.packs.get(key)}
-async function content(f,e){const c=(await pack(f,e.k)).files[e.p];return typeof c==='string'?c:new Uint8Array(bytes(c.b))}
+async function content(f,e){const c=(await pack(f,e.k)).files[e.p];if(c==null)throw Error('This copy is incomplete. Ask Claude to refresh it.');return typeof c==='string'?c:new Uint8Array(bytes(c.b))}
 const url=(c,type)=>{const u=URL.createObjectURL(new Blob([c],{type}));urls.push(u);return u};
 
 /* The folder */
