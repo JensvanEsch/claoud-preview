@@ -1,6 +1,6 @@
 # Preview hub
 
-One private web page that shows what Claude is working on in every project, with the diagrams, plots, images, feature output, 3D models and interactive apps it produces. It shows the last 3 prompts, plus whatever is running or waits for you; a button brings back the older ones. Every project also has a Files view, to browse its folder and read each file. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
+One private web page that shows what Claude is working on in every project, with the diagrams, plots, images, feature output, 3D models and interactive apps it produces. It shows the last 3 prompts, plus whatever is running or waits for you; a button brings back the older ones. The digital twins of all projects are always at the top, one tap away. Every project also has a Files view, to browse its folder and read each file. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
 
 ![How it works](docs/how-it-works.svg)
 
@@ -61,6 +61,10 @@ To keep them readable, `draw.js` refuses more than 9 boxes, labels over 24 chara
 ## Interactive apps
 
 A result of kind `app` is a live page, such as a simulator. It is a private artifact of its own, and the result holds only its link. The hub runs it in the full-screen viewer with the artifact embed feature, one at a time, and stops it when you leave the slide. While it runs, everything you do inside it stays inside it. To go to another result, use Previous and Next, or swipe the bar above or the caption below. If the app cannot run there, the slide shows a link to it.
+
+## Digital twins
+
+An app that behaves like the real thing, such as a simulator of a device, also gets a record in `twins`. The page shows those at the top of every view: on All projects, and per project on both Tasks and Files. They do not depend on tasks, so they stay when a task gets old. The row says when each twin was last updated, and always opens its newest version. To remove one from the row, ask Claude.
 
 ## Change the page
 
