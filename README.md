@@ -1,6 +1,6 @@
 # Preview hub
 
-One private web page that shows what Claude is working on in every project, with the images, plots, schematics, feature output, 3D models and interactive apps it produces. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
+One private web page that shows what Claude is working on in every project, with the images, plots, schematics, feature output, 3D models and interactive apps it produces. Every project also has a Files view, to browse its folder and read each file. Open it on a phone or laptop: <https://claude.ai/artifact/E9Bwt2efP7Pvt1fRJy4UsW> (works only for the owner's Claude account).
 
 ![How it works](docs/how-it-works.svg)
 
@@ -13,6 +13,7 @@ One private web page that shows what Claude is working on in every project, with
 | `.claude-plugin/marketplace.json` | Lets claude.ai install the plugin straight from this repository. |
 | `plugin/skills/preview-hub/SKILL.md` | The rules for Claude: when to post, what to post, and the record format. |
 | `plugin/skills/preview-hub/scripts/mesh2json.py` | Turns STL and OBJ files into the 3D format the page shows. |
+| `plugin/skills/preview-hub/scripts/copy_folder.py` | Makes the copy of a project folder that the Files view shows. |
 | `plugin/hooks/` | A short reminder at the start of each session, so that posting happens without asking. |
 | `dev/check.js` | Opens the page with invented data on three screens and checks it. |
 | `dev/sample-app.html` | A small lamp to dim: the sample app that the check runs. |
@@ -32,6 +33,22 @@ New sessions in every project then have it.
 
 With **Sync automatically** on, your account should then take the new version by itself. A direct push to `main` is not picked up ([reported bug](https://github.com/anthropics/claude-code/issues/93825)). After one, or when an update does not arrive, press **Check for updates** on the marketplace. New sessions start with the new version. A session that was already open may need to be told to load the preview-hub skill again.
 
+## Files of a project
+
+The Files view shows a copy of the project folder in the page's own storage. A page on claude.ai cannot reach GitHub or your computer, so Claude refreshes the copy when it finishes work in a project, or when you ask. The top of the view says which branch it is and how old, and links to GitHub for anything newer.
+
+- **What is in it:** everything on disk that git does not ignore, also when it is not committed yet.
+- **What is not:** the content of files that may hold a password or key, and of files over 20 MB. They are listed, with the reason. The script recognises secrets by file name and by common key formats, so it can miss one.
+- **What it can show:** text and code, Markdown, pictures, PDF, STL, video and sound. Other files are listed only.
+- **Storage:** one copy per project. A refresh uploads only the packs of files that changed and removes the old ones. A copy holds at most 200 MB.
+
+## Who can see it
+
+Only you. The page is a private artifact, so claude.ai serves it, its records and its files only to your account. No server of your own is needed. Two things to know:
+
+- Pressing **Share** on the page would let others see your tasks and results. The records of the Files view are closed to everyone but the owner by a rule of their own (`folders`, read by `owner`). Someone you make an **Editor** could still get around that, so share the page as a viewer at most.
+- This repository is public, because it holds only the page and the skill. Never commit project files or data from the hub here.
+
 ## Interactive apps
 
 A result of kind `app` is a live page, such as a simulator. It is a private artifact of its own, and the result holds only its link. The hub runs it in the full-screen viewer with the artifact embed feature, one at a time, and stops it when you leave the slide. While it runs, everything you do inside it stays inside it. To go to another result, use Previous and Next, or swipe the bar above or the caption below. If the app cannot run there, the slide shows a link to it.
@@ -39,10 +56,10 @@ A result of kind `app` is a live page, such as a simulator. It is a private arti
 ## Change the page
 
 1. Edit `hub/index.html`.
-2. Check it. This needs Playwright, a folder with the sample files that `dev/check.js` names, and an unpacked `three@0.147.0` package:
+2. Check it. This needs Playwright, a folder with the sample files that `dev/check.js` names, and a `node_modules` folder with the libraries it names:
 
    ```bash
-   node dev/check.js <sample files> <three package> <output folder>
+   node dev/check.js <sample files> <node_modules folder> <output folder>
    ```
 
    The check uses a stand-in for the embed feature, which exists only on claude.ai. So after a change to how apps run, also open one on the real page.

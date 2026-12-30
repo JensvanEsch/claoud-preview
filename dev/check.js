@@ -1,15 +1,55 @@
 // Opens hub/index.html against invented data and saves screenshots, so the page can be checked before publishing.
-//   node dev/check.js <folder with blob files> <three@0.147.0 package folder> <output folder>
+//   node dev/check.js <folder with blob files> <node_modules folder> <output folder>
 // Blob files used by the data below: img1 (PNG), svg1 (SVG), model1 (mesh2json.py output).
+// node_modules holds the libraries the page loads: three@0.147.0, marked@12.0.2, dompurify@3.5.0,
+// @highlightjs/cdn-assets@11.11.1 and pdfjs-dist@3.11.174.
+// The Files view shows an invented project folder, copied by the real copy_folder.py.
 // Interactive results run dev/sample-app.html through a stand-in for the embed feature: a frame from another origin, as on claude.ai.
 const { chromium } = require('playwright');
-const fs = require('fs'), path = require('path');
-const [blobs, three, out] = process.argv.slice(2);
+const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
+const [blobs, libraries, out] = process.argv.slice(2);
 const TYPES = { img1: 'image/png', svg1: 'image/svg+xml', model1: 'application/json' };
 
-function mock() {
+/* An invented project folder and two copies of it: the second after one file changed */
+function sampleFolder() {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-check-')), root = path.join(work, 'arm'), copies = {};
+  const put = (name, data) => { fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true }); fs.writeFileSync(path.join(root, name), data); };
+  const git = (...a) => execFileSync('git', ['-C', root, '-c', 'user.name=x', '-c', 'user.email=x@example.com', ...a]);
+  const box = Buffer.alloc(84 + 50 * 12), q = [[0, 0, 0], [40, 0, 0], [40, 30, 0], [0, 30, 0], [0, 0, 12], [40, 0, 12], [40, 30, 12], [0, 30, 12]];
+  box.writeUInt32LE(12, 80); [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]]
+    .forEach((t, i) => t.forEach((v, k) => q[v].forEach((n, a) => box.writeFloatLE(n, 84 + 50 * i + 12 + 12 * k + 4 * a))));
+  const words = 'BT /F1 24 Tf 40 340 Td (Assembly guide) Tj ET', pdf = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R 3 0 R]/Count 2>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', `<</Length ${words.length}>>stream\n${words}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let body = '%PDF-1.4\n%\xff\xff\xff\xff\n'; const at = pdf.map((o, i) => { const n = body.length; body += `${i + 1} 0 obj${o}endobj\n`; return n; }), x = body.length;
+  body += `xref\n0 6\n0000000000 65535 f \n${at.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>startxref\n${x}\n%%EOF`;
+  put('README.md', '---\nname: arm\n---\n# Sample arm\n\nRead the [wiring notes](docs/wiring%20notes.md#pins) or [the site](https://example.com).\n\n![Plot](docs/plot.png)\n\n- [x] Bracket\n- [ ] Cable\n\n| Joint | Torque |\n|---|---|\n| Shoulder | 12 Nm |\n\n<img src=x onerror="document.title=\'hacked\'"><script>document.title="hacked"</script><style>body{display:none}</style><form><input name=a></form>[bad](javascript:document.title=1)\n');
+  put('docs/wiring notes.md', '# Wiring notes\n\nBack to the [readme](../README.md).\n');
+  put('docs/plot.png', fs.readFileSync(path.join(blobs, 'img1'))); put('docs/hub.svg', fs.readFileSync(path.join(blobs, 'svg1')));
+  put('docs/guide.pdf', Buffer.from(body, 'latin1')); put('cad/bracket.stl', box); put('cad/bracket.step.zip', Buffer.from([80, 75, 3, 4, 0, 0, 1, 2]));
+  put('src/firmware/motor/main.cpp', '#include <cstdio>\n// drive the motor\nint main() {\n  const char *s = "<b>&amp;";\n  printf("%s\\n", s);\n  return 0;\n}\n');
+  put('src/firmware/motor/pins.h', '#pragma once\n'); put('src/empty.py', ''); put('src/old.txt', Buffer.from('caf\xe9\n', 'latin1'));
+  put('data/log.csv', 'time,angle\n' + Array.from({ length: 60000 }, (_, i) => `${i},${i % 360}`).join('\n') + '\n');
+  put('.env', 'PASSWORD=hunter2hunter2\n'); put('.env.example', 'PASSWORD=\n'); put('src/key.txt', '-----BEGIN RSA' + ' PRIVATE KEY-----\nabc\n');
+  put('.gitignore', 'build/\n'); put('build/out.bin', 'ignored'); fs.symlinkSync('/etc/passwd', path.join(root, 'link.txt'));
+  for (let i = 0; i < 40; i++) put(`data/runs/run${i}.txt`, `run ${i}\n`);
+  git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'x'); git('remote', 'add', 'origin', 'https://user:secret-token@github.com/sample/arm.git');
+  const copy = (name, old) => {
+    const to = path.join(work, name), args = [path.join(__dirname, '../plugin/skills/preview-hub/scripts/copy_folder.py'), root, '-o', to];
+    if (old) { fs.writeFileSync(path.join(work, 'old.json'), JSON.stringify(old)); args.push('--old', path.join(work, 'old.json')); }
+    const said = String(execFileSync('python3', args)), record = JSON.parse(/^\{$[\s\S]*?^\}$/m.exec(said)[0]);
+    for (const f of fs.readdirSync(to)) { const id = name + '-' + f.replace('.json', ''); copies[id] = fs.readFileSync(path.join(to, f)); }
+    record.index = name + '-index'; record.packs = { ...(old || {}).packs, ...record.packs };
+    for (const [k, v] of Object.entries(record.packs)) if (v.__delete__) delete record.packs[k]; else if (v.startsWith('<')) record.packs[k] = name + '-' + k;
+    return { record, said, files: fs.readdirSync(to).length };
+  };
+  const one = copy('one'); put('src/firmware/motor/main.cpp', 'int main() { return 1; }\n'); const two = copy('two', one.record);
+  fs.rmSync(work, { recursive: true }); return { copies, one, two };
+}
+
+function mock(copy) {
   const now = Date.now(), min = 60e3;
   const data = {
+    folders: { alpha: { ...copy, copiedAt: now - 3 * min } },
     projects: { alpha: { name: 'Sample arm' }, beta: { name: 'Sample shop' }, gamma: { name: 'Sample generator' }, delta: { name: 'Sample lamp' } },
     tasks: {
       t1: { project: 'alpha', title: 'Design the motor bracket for the shoulder joint', state: 'working', now: 'Checking the bracket against the motor flange before exporting the print files.', updatedAt: now - 2 * min, sessionUrl: 'https://claude.ai/code/session_x', steps: [{ text: 'Model the bracket', done: true }, { text: 'Add bolt pattern', done: true }, { text: 'Check fit with the motor', done: false }, { text: 'Export print files', done: false }] },
@@ -64,24 +104,35 @@ function mock() {
 }
 
 (async () => {
+  const sample = sampleFolder(), all = Object.values(sample.copies).join('');
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   let failed = 0;
   const check = (name, ok) => { console.log((ok ? 'ok    ' : 'FAIL  ') + name); if (!ok) failed++; };
-  await Promise.all([['phone', { width: 390, height: 844 }, 'light'], ['laptop', { width: 1280, height: 800 }, 'light'], ['phone-dark', { width: 390, height: 844 }, 'dark']].map(async ([name, view, scheme]) => {
+  check('copy: keeps passwords, keys, ignored files and the address of origin out', !/hunter2|BEGIN RSA|ignored|secret-token|root:/.test(all) && /may hold a password/.test(sample.one.said) && !/build\/out/.test(all));
+  check('copy: a second copy brings only what changed', sample.two.files === 2 && Object.keys(sample.two.record.packs).length === Object.keys(sample.one.record.packs).length && /delete these files/.test(sample.two.said) && sample.two.record.changed === 1);
+  const screens = [['phone', { width: 390, height: 844 }, 'light'], ['laptop', { width: 1280, height: 800 }, 'light'], ['phone-dark', { width: 390, height: 844 }, 'dark']];
+  // each screen is checked in three parts at the same time, each in a page of its own
+  await Promise.all(screens.flatMap(s => ['results', 'files', 'apps'].map(part => [...s, part])).map(async ([name, view, scheme, part]) => {
     const page = await browser.newPage({ viewport: view, colorScheme: scheme, hasTouch: name !== "laptop", deviceScaleFactor: +process.env.SCALE || 1 });
     const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => { errors.push('dialog'); d.dismiss(); });
-    await page.addInitScript(mock);
+    await page.addInitScript(mock, sample.one.record);
     await page.route('http://hub.test/**', r => {
       const p = new URL(r.request().url()).pathname;
       if (p === '/') return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, '../hub/index.html')) });
       const id = p.replace('/_blob/', ''), f = path.join(blobs, id);
+      if (sample.copies[id]) return r.fulfill({ contentType: 'application/json', body: sample.copies[id] });
       return fs.existsSync(f) && TYPES[id] ? r.fulfill({ contentType: TYPES[id], body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' });
     });
     await page.route('http://app.test/', r => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, 'sample-app.html')) }));
-    await page.route('https://cdn.jsdelivr.net/npm/three@0.147.0/**', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(three, new URL(r.request().url()).pathname.split('three@0.147.0/')[1])) }));
+    await page.route('https://cdn.jsdelivr.net/npm/**', r => {
+      const [, name, version, file] = /^\/npm\/((?:@[^/]+\/)?[^@/]+)@([^/]+)\/(.+)$/.exec(new URL(r.request().url()).pathname), at = path.join(libraries, name);
+      if (JSON.parse(fs.readFileSync(path.join(at, 'package.json'))).version !== version) throw Error(name + ' should be version ' + version);
+      return r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(at, file)) });
+    });
     const shot = async n => page.screenshot({ path: path.join(out, `${name}-${n}.png`) });
     const text = s => page.locator(s).innerText();
     await page.goto('http://hub.test/'); await page.waitForSelector('.hero img', { timeout: 20000 }); await page.waitForTimeout(500);
+    if (part === 'results') {
     await shot('home'); await page.screenshot({ path: path.join(out, `${name}-all.png`), fullPage: true });
     check(name + ': nothing wider than the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     check(name + ': live task leads, waiting task second', /shoulder/.test(await text('.story:nth-child(1) h2')) && /Waiting for you/.test(await text('.story:nth-child(2) .meta')));
@@ -107,8 +158,53 @@ function mock() {
     await page.click('#projects a:has-text("Sample generator")'); await page.waitForTimeout(200);
     check(name + ': project filter', await page.locator('.story').count() === 2); await shot('project');
     await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200);
+    }
+
+    /* Files of a project */
+    if (part === 'files') {
+    const phone = name !== 'laptop', fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), file = '#file';
+    const openPath = async p => { await page.fill('#find', p); await page.click(`#tree .found a:has-text("${p.split('/').pop()}")`); await page.waitForTimeout(500); };
+    const toList = async () => { if (phone) await page.click('.toall'); await page.waitForTimeout(150); };
+    await page.click('.lead a:has-text("Browse the files")'); await page.waitForSelector('#tree button.row'); await page.waitForTimeout(600); await shot('files');
+    check(name + ': the folder shows, folders first', (await page.locator('#tree > ul > li').allInnerTexts()).map(t => t.split('\n')[0]).join() === 'cad,data,docs,src,.env,.env.example,.gitignore,link.txt,README.md' && !(await page.isVisible('#main')) && await fits());
+    check(name + ': it says which copy this is', /^Branch main, copied 3 min ago\. Open on GitHub$/.test(await text('#about')) && await page.getAttribute('#about a', 'href') === 'https://github.com/sample/arm');
+    if (phone) check(name + ': only the list shows at first', !(await page.isVisible(file))); else check(name + ': the readme opens by itself', await page.locator('.md h1').innerText() === 'Sample arm');
+    await page.click('#tree button:has-text("src")'); await page.click('#tree button:has-text("firmware/motor")');
+    check(name + ': folders open, a chain of single folders is one row', await page.locator('#tree a:has-text("pins.h")').isVisible());
+    await page.click('#tree a:has-text("main.cpp")'); await page.waitForSelector('.src .hljs-keyword'); await shot('code');
+    check(name + ': code shows as it is, with line numbers', (await page.locator('.src').innerText()).includes('const char *s = "<b>&amp;";') && /^1\n2\n3\n4\n5\n6\n7$/.test((await page.locator('.nums').textContent())) && await fits());
+    check(name + ': the address names the file', /^#v-[0-9a-f]{8}-alpha$/.test(await page.evaluate(() => location.hash)));
+    await page.click('#after'); await page.waitForTimeout(300); check(name + ': next file', await text('#file h2') === 'pins.h');
+    if (phone) { check(name + ': the list makes room for the file', !(await page.isVisible('#tree'))); await page.goBack(); await page.waitForTimeout(250); check(name + ': Back returns to the list with its folders open', await page.locator('#tree a:has-text("pins.h")').isVisible()); }
+    await openPath('README.md'); await page.waitForSelector('.md'); await page.waitForTimeout(400); await shot('readme');
+    const md = page.locator('.md');
+    check(name + ': a readme is laid out', await md.locator('h1').innerText() === 'Sample arm' && await md.locator('table').count() === 1 && await md.locator('input').count() === 2 && /name: arm/.test(await md.locator('pre').innerText()) && await fits());
+    check(name + ': a picture in it loads from the copy', await md.locator('img[alt=Plot]').evaluate(i => i.naturalWidth > 0));
+    check(name + ': nothing in it runs', await page.title() === 'Preview hub' && await md.locator('script,form,style:not(:first-child)').count() === 0 && await md.locator('a:has-text("bad")').getAttribute('href') === null);
+    await page.click('.doing button:has-text("Show source")'); check(name + ': its source', /onerror=/.test(await page.locator('.src').innerText())); await page.click('.doing button:has-text("Show page")');
+    await md.locator('a:has-text("wiring")').click(); await page.waitForTimeout(400); check(name + ': a link between files works', await text('#file h2') === 'wiring notes.md');
+    await toList(); await openPath('plot.png'); check(name + ': picture', /\d+ × \d+ pixels/.test(await text('.doing')) && await fits());
+    await toList(); await openPath('hub.svg'); check(name + ': drawing', await page.locator('.sheet img').evaluate(i => i.naturalWidth > 0));
+    await toList(); await openPath('bracket.stl'); await page.waitForSelector('.turn canvas', { timeout: 20000 }); await page.waitForTimeout(300); await shot('stl'); check(name + ': 3D part with its size', /40 × 30 × 12/.test(await text('.doing')));
+    await toList(); check(name + ': one 3D stage at a time', phone ? await page.locator('canvas').count() === 0 : true);
+    await openPath('guide.pdf'); await page.waitForTimeout(1200); await shot('pdf'); check(name + ': PDF pages', await page.locator('.pages canvas').count() === 2 && /2 pages/.test(await text('.doing')) && await page.locator('.pages canvas').first().evaluate(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 90) n++; return n > 50; }));
+    await toList(); await openPath('log.csv'); const lines = async () => (await page.locator('.nums').textContent()).split('\n').length, some = await lines();
+    await page.click('button:has-text("Show the whole file")'); await page.waitForTimeout(300); check(name + ': a long file comes in two steps', some < 60001 && await lines() >= 60001);
+    for (const [f, says] of [['key.txt', /may hold a password/], ['.env', /may hold a password/], ['empty.py', /empty/], ['bracket.step.zip', /cannot show \.zip/], ['link.txt', /link to \/etc\/passwd/], ['old.txt', /café/]]) { await toList(); await openPath(f); check(name + ': ' + f, says.test(await text(file))); }
+    await toList(); await page.fill('#find', 'nothing-like-this'); check(name + ': no match says so', /No file has that name/.test(await text('#tree'))); await page.fill('#find', '');
+    if (!(await page.isVisible('#tree a:has-text("main.cpp")'))) await page.click('#tree button:has-text("firmware/motor")');
+    await page.click('#tree a:has-text("main.cpp")'); await page.waitForTimeout(300);
+    await page.evaluate(r => { mockData.folders.alpha = { ...r, copiedAt: Date.now() }; mockSend(); }, sample.two.record); await page.waitForTimeout(500);
+    check(name + ': a newer copy updates the open file', /return 1/.test(await page.locator('.src').innerText()) && /1 file was not committed/.test(await page.locator('#about').textContent()));
+    await page.reload(); await page.waitForSelector('.src'); check(name + ': the address opens the file again', await text('#file h2') === 'main.cpp');
+    await page.goto('http://hub.test/#v-00000000-alpha'); await page.waitForTimeout(400); check(name + ': a file that is gone says so', /not in the newest copy/.test(await text(file)));
+    await page.click('#projects a:has-text("Sample shop")'); await page.waitForTimeout(250); check(name + ': a project without a copy says so', /no copy of this folder yet/.test(await text('#tree')) && !(await page.isVisible('#find'))); await shot('nofiles');
+    await page.click('#pages a:has-text("Tasks")'); await page.waitForTimeout(200); check(name + ': back to its tasks', await page.locator('.story').count() === 2 && !(await page.isVisible('#files')));
+    await page.click('#projects a:has-text("All")'); await page.waitForTimeout(200);
+    }
 
     /* Interactive results */
+    if (part === 'apps') {
     const cdp = await page.context().newCDPSession(page), embeds = () => page.evaluate(() => ({ ...mockEmbed }));
     const drag = async (x0, y0, x1, y1) => {  // a finger on the phones, a mouse on the laptop
       if (name === 'laptop') { await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 8 }); await page.mouse.up(); }
@@ -162,9 +258,10 @@ function mock() {
     check(name + ': an app that asks permission first is left to ask', (await embeds()).running === 1); await page.click('#close');
     await page.evaluate(() => { mockEmbed.mode = 'slow'; location.hash = '#r-a1'; }); await page.waitForTimeout(250); await shot('app-starting'); await page.click('#close'); await page.waitForTimeout(800);
     check(name + ': closing before the app has started still stops it', (await embeds()).running === 0);
+    }
     await page.evaluate(() => { mockData.tasks.t1.now = 'Exporting now.'; mockData.tasks.t1.updatedAt = Date.now(); mockSend(); }); await page.waitForTimeout(150);
-    check(name + ': live update appears', /Exporting now/.test(await text('.lead .now')));
-    check(name + ': no script errors ' + errors.join('; '), !errors.length);
+    check(name + ', ' + part + ': live update appears', /Exporting now/.test(await text('.lead .now')));
+    check(name + ', ' + part + ': no script errors ' + errors.join('; '), !errors.length);
     await page.close();
   }));
   await browser.close(); process.exit(failed ? 1 : 0);

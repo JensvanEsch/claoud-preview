@@ -1,5 +1,5 @@
 {
   "name": "preview-hub",
-  "version": "0.2.2",
-  "description": "Shows what Claude is working on, and the images, plots, schematics, feature output, 3D models and interactive apps it produces, on one private web page for all projects."
+  "version": "0.3.0",
+  "description": "Shows what Claude is working on, and the images, plots, schematics, feature output, 3D models and interactive apps it produces, on one private web page for all projects, where every project's files can be browsed too."
 }
