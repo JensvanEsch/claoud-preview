@@ -21,6 +21,12 @@ module.exports = check => {
 
     for (const n of ['roadmap', 'architecture', 'twins']) { const name = n === 'twins' ? 'apps' : n, x = pages[n].read(guide(name)); check(`pages: the ${n} in the guide passes, and survives a round trip`, !pages[n].check(x).length && JSON.stringify(pages[n].read(pages[n].write(x))) === JSON.stringify(x)); }
 
+    // The rules: short for the session, and every guide and script that they name is there
+    const plugin = path.join(SKILL, '../..'), all = ['agents/hub.md', 'skills/preview-hub/SKILL.md', ...fs.readdirSync(SKILL + '/guides').map(f => 'skills/preview-hub/guides/' + f)].map(f => [f, fs.readFileSync(path.join(plugin, f), 'utf8')]);
+    const lost = all.flatMap(([f, t]) => [...t.matchAll(/(?:guides|scripts|agents)\/[\w-]+\.\w+/g)].map(m => m[0]).filter(x => !fs.existsSync(path.join(plugin, x.startsWith('agents') ? x : 'skills/preview-hub/' + x))).map(x => f + ': ' + x));
+    check('rules: every guide and script they name is there', !lost.length || console.log(lost));
+    check('rules: what every session loads stays short', all[1][1].length < 4200 && /^---\nname: hub\ndescription: \S/.test(all[0][1]) && /subagent_type: "preview-hub:hub"/.test(all[1][1]));
+
     // A project from before the texts existed: they come from the hub
     const plan = pages.roadmap.read(guide('roadmap')), arch = pages.architecture.read(guide('architecture')), [twin] = pages.twins.read(guide('apps')), { id, ...t } = twin;
     const hub = [{ id: 'greenhouse', version: 4, data: { ...plan, updatedAt: 1 } }, { id: 'greenhouse', version: 2, data: { ...arch, updatedAt: 1 } }, { id: 'greenhouse-simulator', version: 7, data: { ...t, project: 'greenhouse', updatedAt: t.updatedAt + 12345 } }, { id: 'other', version: 1, data: { ...plan, goal: 'Not ours' } }, { id: 'other-sim', version: 1, data: { ...t, project: 'other' } }];

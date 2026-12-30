@@ -11,8 +11,9 @@ One private web page that shows what Claude is working on in every project, with
 | `hub/index.html` | The page. It holds no data: tasks, results and files live in the page's own storage on claude.ai. |
 | `plugin/` | The `preview-hub` plugin that every project uses. |
 | `.claude-plugin/marketplace.json` | Lets claude.ai install the plugin straight from this repository. |
-| `plugin/skills/preview-hub/SKILL.md` | The rules for Claude: when to post, and what to keep up to date. Every session loads it, so keep it short. |
-| `plugin/skills/preview-hub/guides/` | How to make each kind of page. Claude opens one only when it needs it. |
+| `plugin/skills/preview-hub/SKILL.md` | What a working session does: hand the hub to an agent of its own, and tell it when something changes. Every session loads it, so keep it short. |
+| `plugin/agents/hub.md` | That agent: when to post, what to keep up to date, and the record format. |
+| `plugin/skills/preview-hub/guides/` | How to make each kind of page. The agent opens one only when it needs it. |
 | `plugin/skills/preview-hub/scripts/diagram.js` | Draws the diagrams. The page and the check below share this one file. |
 | `plugin/skills/preview-hub/scripts/draw.js` | Checks a diagram or an architecture, and previews it for phone and laptop before Claude posts it. |
 | `plugin/skills/preview-hub/scripts/pages.js` | Turns the texts in a project's `docs/hub/` into its pages on the hub. |
@@ -24,6 +25,10 @@ One private web page that shows what Claude is working on in every project, with
 | `dev/check.js` | Opens the page with invented data on three screens and checks it. |
 | `dev/check-pages.js` | Checks `pages.js` alone, in a few seconds. `check.js` runs it too. |
 | `dev/sample-app.html` | A small lamp to dim: the sample app that the check runs. |
+
+## An agent of its own
+
+The session that does your work does not update the hub itself, because everything it reads for that would fill up its memory. It starts a second Claude in the background, the hub agent, and sends it a few lines: what you asked, when a step is finished, what is worth seeing, and what works at the end. The agent reads the rules, makes the pictures and diagrams, writes the texts in `docs/hub/` and refreshes the files. The session only gets one or two lines back.
 
 ## Install the skill, once
 
