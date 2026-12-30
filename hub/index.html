@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Preview hub</title>
-<meta name="claude:search" content="A private results page for coding projects. Each project has a roadmap at the top: its stages, where it is now and its goal. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. The digital twins and simulators of all projects stay at the top, one tap away. A Files view per project shows its whole folder: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
+<meta name="claude:search" content="A private results page for coding projects. Each project has a roadmap at the top: its stages, where it is now and its goal. It shows the last three things asked in each project and what Claude is working on now, with the diagrams, pictures, plots, schematics, feature output, 3D models and interactive apps each task produced. Open any result full screen, zoom, swipe to the next one, rotate a model or use an app live. The digital twins and simulators of all projects stay at the top, one tap away. An Architecture tab per project explains how it works: the whole system in one diagram, then each part in more detail. A Files view per project shows its whole folder, for each branch: browse or search it and read code, documents, pictures, PDFs and 3D parts. Also known as a results viewer, project dashboard, gallery or file browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -132,8 +132,33 @@ p.now{margin-top:8px;max-width:62ch;overflow-wrap:break-word}
 .more:hover{background:var(--panel)}
 footer{color:var(--soft);font-size:14px;padding-block:8px 40px}
 
+/* Architecture: the whole system, then its parts, each a step deeper */
+#arch{padding-block:14px 40px}
+#arch .say{max-width:68ch;font-size:16px}
+#arch .draw{display:grid;place-items:center;min-height:180px;margin-top:12px;padding:16px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+#arch .draw svg{display:block;max-width:100%;height:auto}
+#arch .hint{margin-top:8px;font-size:14px;color:var(--soft)}
+#arch .none{padding-block:24px;color:var(--soft)}
+.part{margin-top:28px;padding-top:20px;border-top:1.5px solid var(--grout);scroll-margin-top:0;outline:none}
+.part .name{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.part h2{margin:0}.part .name a{flex:none;display:inline-block;padding:12px 0;font-size:14px;color:var(--link);text-underline-offset:3px}
+.part dl{display:grid;align-content:start;gap:12px;margin:16px 0 0}
+.part dt{font-weight:600;font-size:15px}.part dd{margin:2px 0 0;font-size:15px;line-height:1.45;color:var(--soft)}
+.part dd a,.part dd span{display:inline-block;font:13px/1.5 var(--mono);overflow-wrap:anywhere}.part dd a{color:var(--link);text-underline-offset:3px;padding-block:3px}
+.draw .live{cursor:pointer;outline:none}.draw .live:focus-visible>rect,.draw .chosen>rect{stroke-width:3.2}
+.draw [data-key],.draw [data-ends]{transition:opacity .15s}.draw .away{opacity:.22}
+@media(min-width:860px){
+  .part:not(.plain){display:grid;grid-template-columns:5fr 7fr;grid-template-rows:auto auto 1fr;gap:0 36px}
+  .part:not(.plain)>*{grid-column:1}.part:not(.plain)>.inside{grid-column:2;grid-row:1/4}.part .draw{margin-top:0}
+  .part.plain dl{grid-template-columns:1fr 1fr;gap:14px 36px}
+}
+@media(max-width:480px){#pages.of .wrap{gap:6px}#pages.of a{padding-inline:10px}#pages.of svg{display:none}}
+
 /* Files of one project: the folder on the left, the open file on the right. A phone shows one of the two */
 .folder{display:grid;gap:0 36px;padding-block:18px 40px}
+.pick{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;color:var(--soft)}.pick[hidden]{display:none}
+.pick select{flex:1;min-width:0;height:44px;padding:0 34px 0 12px;border:1px solid var(--grout);border-radius:8px;appearance:none;-webkit-appearance:none;color:var(--ink);font:500 16px var(--sans);text-overflow:ellipsis;cursor:pointer;
+  background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231f2a2e' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center/16px}
 .about{font-size:14px;color:var(--soft)}
 .about a{color:var(--link);font-weight:500;text-underline-offset:3px;white-space:nowrap}
 #find{width:100%;height:44px;margin-block:12px 8px;padding:0 12px;border:1px solid var(--grout);border-radius:8px;background:var(--card);color:var(--ink);font:16px var(--sans)}
@@ -226,8 +251,9 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
 <nav aria-label="Projects" hidden><div class="wrap" id="projects"></div></nav></div>
 <nav aria-label="Pages and digital twins" id="pages" hidden><div class="wrap"></div></nav>
 <section id="road" class="wrap" aria-label="Roadmap" hidden><h2></h2><div></div></section>
+<section id="arch" class="wrap" aria-label="Architecture" hidden></section>
 <section id="files" aria-label="Files" hidden><div class="wrap folder">
-  <div class="side"><p class="about" id="about"></p>
+  <div class="side"><label class="pick" hidden>Branch <select id="branch"></select></label><p class="about" id="about"></p>
     <input id="find" type="search" placeholder="Find a file" aria-label="Find a file" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div id="tree"></div></div>
   <div id="file"></div>
@@ -254,15 +280,18 @@ dialog button svg{width:22px;height:22px;display:block;margin:auto}
    tasks/{id}      {project,title,state:'working'|'needs-you'|'done',now,steps:[{text,done}],sessionUrl,startedAt,updatedAt}
    results/{id}    {project,task,kind:'diagram'|'image'|'schematic'|'model'|'output'|'app',title,caption,diagram,asset,text,artifact,createdAt}
    roadmaps/{slug} {goal,stages:[{title,state:'done'|'now'|'next',note}],updatedAt}: the route of a project, shown at the top
+   architectures/{slug} {intro,diagram,parts:[{id,title,text,diagram,details:[{name,text,file}]}],updatedAt}: how a project works, from the
+                   whole system down. The id of a part is the id of its box in the first diagram
    twins/{id}      {project,title,caption,artifact,updatedAt}: a digital twin, an app that always has a button at the top
-   folders/{slug}  {index,packs:{key:asset},files,bytes,branch,commit,changed,repo,copiedAt}: a copy of the project folder,
-                   made by plugin/skills/preview-hub/scripts/copy_folder.py. Only the owner of this page may read these */
+   folders/{id}    {project,branch,index,packs:{key:asset},files,bytes,commit,changed,repo,copiedAt,changedAt}: a copy of one
+                   branch of the project folder, made by plugin/skills/preview-hub/scripts/copy_folder.py. Older ones have the
+                   project as their id and no project field. Only the owner of this page may read these */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const blob=id=>'/_blob/'+encodeURIComponent(id);
 const KINDS={diagram:'Diagram',image:'Image',schematic:'Schematic',model:'3D model',output:'Output',app:'Interactive'};
 const QUIET=45*60e3;                       // a "working" task silent for this long is no longer shown as live
-let projects=new Map(),folders=new Map(),roads=new Map(),tasks=[],results=[],twins=[],got={tasks:false,results:false},stale=false;
+let projects=new Map(),folders=new Map(),roads=new Map(),archs=new Map(),tasks=[],results=[],twins=[],got={tasks:false,results:false},stale=false;
 const RECENT=3;let shown=RECENT;              // the newest prompts that show; what is live or waits for the user always does
 const cards=new Map();
 
@@ -281,9 +310,21 @@ function allTasks(){
   const loose=results.filter(r=>!ids.has(r.task)).map(r=>({id:r.task||'loose-'+r.id,project:r.project,title:r.title,now:'',state:'done',updatedAt:r.createdAt}));
   const seen=new Set(),list=[...tasks,...loose].filter(t=>!seen.has(t.id)&&seen.add(t.id));
   return list.sort((a,b)=>rank(b)-rank(a)||b.updatedAt-a.updatedAt)}
-/* #p-{project}: its tasks. #f-{project}: its files. #v-{8 hex digits}-{project}: one file */
-function place(){const h=location.hash,v=/^#v-([0-9a-f]{8})-(.+)$/.exec(h);
-  return v?{project:v[2],files:true,file:v[1]}:h.startsWith('#f-')?{project:h.slice(3),files:true}:{project:h.startsWith('#p-')?h.slice(3):null}}
+/* #p-{project}: its tasks. #a-{project}/{part}: its architecture. #f-{project}/{branch}: its files. #v-{8 hex digits}-{project}/{branch}: one file.
+   What follows the slash may be left out */
+function place(){
+  let [,k,project,file]=/^#([pafv])-(.+)$/.exec(location.hash)||[];
+  if(k==='v')[,file,project]=/^([0-9a-f]{8})-(.+)$/.exec(project)||[];
+  if(!project)return{project:null};
+  const cut=project.indexOf('/');let more=null;
+  if(cut>=0){try{more=decodeURIComponent(project.slice(cut+1))}catch{}project=project.slice(0,cut)}
+  return k==='a'?{project,arch:true,part:more}:k==='p'?{project}:{project,files:true,file,branch:more}}
+/* Which copy to show: the branch in the address, else the one already open, else the one that changed last */
+const picked=new Map(),onBranch=b=>b==null?'':'/'+encodeURIComponent(b);
+const filesAt=p=>`f-${p}${onBranch(picked.get(p))}`;
+function copyOf(p){
+  const all=folders.get(p.project)||[],has=b=>all.find(c=>c.branch===b);
+  return p.branch!=null&&has(p.branch)||drawn.project===p.project&&has(drawn.branch)||all[0]}
 
 /* An app is a private artifact of its own. Only a claude.ai artifact link is ever opened or embedded. */
 function appLink(r){
@@ -309,7 +350,7 @@ function story(t,lead,filtered){                                             // 
     :t.state==='working'?'<span class="state">No recent update</span>':'<span class="state">Done</span>';
   const steps=t.state!=='done'&&t.steps?.length?`<ol class="steps">${t.steps.map((s,i)=>`<li class="${s.done?'ok':i===at?'at':''}"><i>${s.done?TICK:''}</i><span>${esc(s.text)}</span></li>`).join('')}</ol>`:'';
   const link=/^https:\/\/claude\.ai\//.test(t.sessionUrl||'')?`<a class="session" href="${esc(t.sessionUrl)}">Open the session</a>`:'';
-  const files=!filtered&&folders.has(t.project)?`<a class="session" href="#f-${esc(t.project)}">Browse the files</a>`:'';
+  const files=!filtered&&folders.has(t.project)?`<a class="session" href="#${esc(filesAt(t.project))}">Browse the files</a>`:'';
   return`<article class="story${lead?' lead':''}${rs.length?'':' solo'}"><div class="wrap"><div class="box"><div>
     <p class="meta"><b>${esc(projectName(t.project))}</b>${state}<time data-t="${+t.updatedAt||0}"></time></p>
     <h2>${esc(t.title)}</h2>${t.now?`<p class="now">${esc(t.now)}</p>`:''}${steps}${link||files?`<p class="links">${link}${files}</p>`:''}</div>
@@ -344,25 +385,26 @@ $('road').addEventListener('click',e=>{                                        /
   for(const x of $('road').querySelectorAll('button.stop'))x.setAttribute('aria-pressed',x===b);
   name.textContent=b.querySelector('span').textContent+':';told.replaceChildren(name,' '+b.dataset.note);told.hidden=false});
 /* The buttons under the projects: the pages of one project and, always, the digital twins, in a fixed order */
-function buttons(f,files){
+function buttons(f,page){
   const list=twins.filter(t=>!f||t.project===f).sort((a,b)=>projectName(a.project).localeCompare(projectName(b.project))||String(a.title).localeCompare(String(b.title)));
-  $('pages').hidden=!f&&!list.length;
-  $('pages').firstElementChild.innerHTML=(f?[['p','Tasks'],['f','Files']]:[]).map(([k,name])=>`<a href="#${k}-${esc(f)}"${(k==='f')===files?' aria-current="true"':''}>${name}</a>`).join('')
+  $('pages').hidden=!f&&!list.length;$('pages').classList.toggle('of',!!f);
+  $('pages').firstElementChild.innerHTML=(f?[['p-'+f,'Tasks'],['a-'+f,'Architecture'],[filesAt(f),'Files']]:[]).map(([to,name])=>`<a href="#${esc(to)}"${to[0]===page?' aria-current="true"':''}>${name}</a>`).join('')
     +list.map(t=>`<a href="#t-${esc(t.id)}" title="${esc(t.title)}">${APP}${f&&list.length<2?'Digital twin':esc(t.title)}</a>`).join('')}
 function render(){
-  const at=place(),f=at.project;buttons(f,!!at.files);
+  const at=place(),f=at.project;page=at.files?'f':at.arch?'a':'p',aside=page!=='p';buttons(f,page);
   if(!got.tasks||!got.results)return;
   const all=allTasks(),list=all.filter(t=>!f||t.project===f);
-  const slugs=[...new Set([...all.map(t=>t.project),...folders.keys(),...roads.keys()])];
-  road(f,!!at.files,slugs);
+  const slugs=[...new Set([...all.map(t=>t.project),...folders.keys(),...roads.keys(),...archs.keys()])];
+  road(f,aside,slugs);
   $('projects').parentElement.hidden=slugs.length<2&&!f;
   $('projects').innerHTML=[`<a href="#all"${f?'':' aria-current="true"'}>All projects</a>`,
-    ...slugs.map(s=>`<a href="#${at.files?'f':'p'}-${esc(s)}"${f===s?' aria-current="true"':''}>${all.some(t=>t.project===s&&live(t))?'<i class="dot"></i>':''}${esc(projectName(s))}</a>`)].join('');
-  $('files').hidden=!at.files;$('main').hidden=!!at.files;
+    ...slugs.map(s=>`<a href="#${esc(at.files?filesAt(s):page+'-'+s)}"${f===s?' aria-current="true"':''}>${all.some(t=>t.project===s&&live(t))?'<i class="dot"></i>':''}${esc(projectName(s))}</a>`)].join('');
+  $('files').hidden=!at.files;$('arch').hidden=!at.arch;$('main').hidden=aside;
   const newest=new Set([...list].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,shown)),keep=list.filter(t=>rank(t)||newest.has(t));
-  $('older').hidden=at.files||shown===RECENT&&keep.length===list.length;
+  $('older').hidden=aside||shown===RECENT&&keep.length===list.length;
   $('older').textContent=keep.length<list.length?`Show ${list.length-keep.length} older`:'Show only the last '+RECENT;
-  if(at.files)return ticks();
+  if(at.arch)drawArch(f);
+  if(aside)return ticks();
   if(!list.length)return note('Nothing here yet',f?'This project has no tasks on the hub.':'When Claude starts work in one of your projects, the task and its results appear here by themselves.');
   const nodes=keep.map((t,i)=>{
     const html=story(t,i===0,!!f);let c=cards.get(t.id);
@@ -389,18 +431,64 @@ async function drawIn(el,r,opt){
   catch{if(el.no!==no)return;const s=document.createElement('small');s.className='wait';s.textContent='This diagram could not be drawn';el.replaceChildren(s)}}
 const fitted=new ResizeObserver(es=>{for(const e of es){const el=e.target,w=Math.floor(e.contentRect.width);
   if(w<60||el.drawnAt===w)continue;el.drawnAt=w;const hero=!!el.closest('.hero');
+  if(el.spec){drawIn(el,{diagram:el.spec,title:el.dataset.title},{width:w,least:1,zoom:1.15,height:w<560?0:el.closest('.whole')?460:400}).then(svg=>svg&&tappable(el,svg));continue}
   drawIn(el,results.find(r=>r.id===el.dataset.diagram),{width:hero?w:Math.max(w,300),least:1})}});
 /* In the viewer a tap on a part shows its details and fades what it is not connected to */
 function drawSlide(i){const r=slides[i],s=track.children[i];if(r?.kind!=='diagram')return;
   s.picked=null;s.fit=s.clientHeight;drawIn(s,r,{width:s.clientWidth-24,height:s.clientHeight-26,least:s.clientWidth<600?.92:.78,zoom:1.4}).then(svg=>{
     if(!svg)return;svg.removeAttribute('role');for(const p of svg.querySelectorAll('[data-more]')){p.tabIndex=0;p.setAttribute('role','button');p.setAttribute('aria-label',p.dataset.title)}})}
 function pick(slide,part){
-  const r=slides[at],key=part?.dataset.key,was=slide.picked,parts=[...slide.querySelectorAll('[data-key],[data-ends]')];
-  slide.picked=key&&key!==was?key:null;if(!slide.picked){for(const p of parts)p.classList.remove('away','chosen');return caption(r)}
+  if(!light(slide,part))return caption(slides[at]);
+  $('caption').replaceChildren(...about(part))}
+const about=part=>{const b=document.createElement('b');b.textContent=part.dataset.title.replace(/[.?!]?$/,m=>m||'.');return[b,' '+(part.dataset.more||'')]};
+function light(box,part){                                                      // tells whether a part is chosen now
+  const key=part?.dataset.key,parts=[...box.querySelectorAll('[data-key],[data-ends]')];
+  box.picked=key&&key!==box.picked?key:null;if(!box.picked){for(const p of parts)p.classList.remove('away','chosen');return false}
   const near=new Set([key]);for(const p of parts){const e=p.dataset.ends?.split(' ');if(e?.includes(key))e.forEach(x=>near.add(x))}
   for(const p of parts)p.classList.toggle('away',p.dataset.ends?!p.dataset.ends.split(' ').includes(key):!near.has(p.dataset.key));
   for(const p of parts)p.classList.toggle('chosen',p===part);
-  const b=document.createElement('b');b.textContent=part.dataset.title.replace(/[.?!]?$/,m=>m||'.');$('caption').replaceChildren(b,' '+(part.dataset.more||''))}
+  return true}
+
+/* ---------- architecture ---------- */
+/* One page per project: the whole system first, then each part of it with its own diagram, then the details of that part */
+let archShown='',aim=null;
+function drawArch(project){
+  const a=archs.get(project),box=$('arch');
+  if(!a?.diagram){archShown='';if(got.architectures)box.innerHTML='<p class="none">There is no architecture of this project yet. Claude draws it when it works in this project, or when you ask for it.</p>';return}
+  const parts=(Array.isArray(a.parts)?a.parts:[]).filter(p=>p&&p.id),named=id=>(a.diagram.nodes||[]).find(n=>n.id===id)?.label,file=p=>folders.has(project)
+    ?` <a href="#v-${hex(hash(p))}-${esc(project)}${onBranch(picked.get(project))}">${esc(p)}</a>`:` <span>${esc(p)}</span>`;
+  const html=`<div class="whole"><p class="say">${esc(a.intro)}</p><div class="draw" data-title="The whole system"></div><p class="told" aria-live="polite" hidden></p>
+    <p class="hint">${parts.length?'Tap a box to go to its explanation below. ':''}Updated <time data-t="${+a.updatedAt||0}"></time>.</p></div>`
+    +parts.map(p=>{const list=(Array.isArray(p.details)?p.details:[]);
+      return`<article class="part${p.diagram?'':' plain'}" data-part="${esc(p.id)}" tabindex="-1"><div class="name"><h2>${esc(p.title||named(p.id)||p.id)}</h2><a href="#a-${esc(project)}">Back to the top</a></div>
+      <p class="say">${esc(p.text)}</p>${p.diagram?`<div class="inside"><div class="draw" data-title="${esc(p.title||named(p.id)||'')}"></div><p class="told" aria-live="polite" hidden></p></div>`:''}
+      ${list.length?`<dl>${list.map(d=>`<div><dt>${esc(d.name)}</dt><dd>${esc(d.text)}${d.file?file(String(d.file)):''}</dd></div>`).join('')}</dl>`:''}</article>`}).join('');
+  const now=JSON.stringify([html,a]);if(now===archShown)return;archShown=now;                 // the same drawing stays, and with it what is chosen
+  for(const e of box.querySelectorAll('.draw'))fitted.unobserve(e);
+  box.innerHTML=html;
+  const specs=[a.diagram,...parts.filter(p=>p.diagram).map(p=>p.diagram)];
+  box.querySelectorAll('.draw').forEach((e,i)=>{e.spec=specs[i];e.innerHTML='<small class="wait">Drawing</small>';fitted.observe(e)})}
+const partOf=(el,key)=>el.closest('.whole')&&[...$('arch').querySelectorAll('.part')].find(p=>p.dataset.part===key);
+function tappable(el,svg){                                                          // which boxes do something, and the place after everything has moved
+  svg.removeAttribute('role');el.picked=null;el.nextElementSibling.hidden=true;
+  for(const g of svg.querySelectorAll('[data-key]')){const to=partOf(el,g.dataset.key);if(!to&&!g.dataset.more)continue;
+    g.classList.add('live');g.tabIndex=0;g.setAttribute('role',to?'link':'button');g.setAttribute('aria-label',g.dataset.title)}
+  if(aim)aim.scrollIntoView({block:'start'})}
+function tapPart(g){
+  const el=g.closest('.draw'),p=place(),told=el.nextElementSibling;
+  if(partOf(el,g.dataset.key)){const to=`#a-${p.project}/${encodeURIComponent(g.dataset.key)}`;if(location.hash===to)showPart(true);else location.hash=to;return}
+  told.hidden=!light(el,g);if(!told.hidden)told.replaceChildren(...about(g))}
+let last=null;
+function showPart(again){                                                       // after a tap on a box, and after Back
+  const p=place(),same=last?.arch&&last.project===p.project,moved=again||last?.part!==p.part;last=p;aim=null;
+  if(!p.arch||!moved)return;
+  const to=p.part!=null&&[...$('arch').querySelectorAll('.part')].find(x=>x.dataset.part===p.part);
+  if(!to&&!same)return;
+  (to||$('pages')).scrollIntoView({block:'start',behavior:same&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'auto'});
+  if(to){to.focus({preventScroll:true});if(!same)aim=to}}                                 // on a fresh page the drawings above still have to appear
+for(const t of['wheel','touchmove','keydown','pointerdown'])addEventListener(t,()=>aim=null,{passive:true});
+$('arch').addEventListener('click',e=>{const g=e.target.closest('.live');if(g)return tapPart(g);if(e.target.closest('.name a')?.hash===location.hash)showPart(true)});
+$('arch').addEventListener('keydown',e=>{const g=e.target.closest?.('.live');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tapPart(g)}});
 
 /* ---------- 3D models ---------- */
 let three;
@@ -479,14 +567,12 @@ const LANG={ino:'cpp',cu:'cpp',launch:'xml',urdf:'xml',xacro:'xml',sdf:'xml',srv
 let folder=null,opened={},turn=0,shownNo=0,urls=[],treeAt=0;
 
 const load=async id=>{const r=await fetch(blob(id));if(!r.ok)throw Error('This copy is no longer available. Reload the page.');return r.json()};
-async function getFolder(project){
-  const rec=folders.get(project);if(!rec)return null;
-  if(folder?.rec.index===rec.index)return folder;
+const hash=p=>{let h=0x811c9dc5;for(const c of new TextEncoder().encode(p))h=Math.imul(h^c,0x01000193)>>>0;return h},hex=h=>h.toString(16).padStart(8,'0');  // FNV-1a: a short name of a file, for the address
+async function getFolder(project,rec){
   const index=await load(rec.index);if(index.format!=='preview-folder/1')throw Error('This copy cannot be read');
   const f={project,rec,files:new Map(),ids:new Map(),order:[],root:{path:'',dirs:new Map(),files:[]},packs:new Map()};
   for(const e of index.files){
-    let h=0x811c9dc5;for(const c of new TextEncoder().encode(e.p))h=Math.imul(h^c,0x01000193)>>>0;   // FNV-1a: a short name for the address
-    while(f.ids.has(e.id=h.toString(16).padStart(8,'0')))h=h+1>>>0;
+    let h=hash(e.p);while(f.ids.has(e.id=hex(h)))h=h+1>>>0;
     f.ids.set(e.id,e);f.files.set(e.p,e);
     let n=f.root;const names=e.p.split('/');names.pop();
     for(const name of names){if(!n.dirs.has(name))n.dirs.set(name,{name,path:n.path+name+'/',dirs:new Map(),files:[]});n=n.dirs.get(name)}
@@ -503,7 +589,7 @@ async function content(f,e){const c=(await pack(f,e.k)).files[e.p];if(c==null)th
 const url=(c,type)=>{const u=URL.createObjectURL(new Blob([c],{type}));urls.push(u);return u};
 
 /* The folder */
-const link=e=>`#v-${e.id}-${folder.project}`;
+const link=e=>`#v-${e.id}-${folder.project}${onBranch(place().branch)}`;
 const row=(e,d,found)=>`<li><a class="row${e.x&&e.x!=='link'?' out':''}" style="--d:${d}" href="${esc(link(e))}" data-id="${e.id}"><span>${esc(base(e.p))}${found&&dir(e.p)?`<em>${esc(dir(e.p))}</em>`:''}</span><small>${e.x==='link'?'link':e.x==='repo'?'repository':kb(e.s)}</small></a></li>`;
 function branch(n,d){
   return n.sub.map(s=>{
@@ -548,7 +634,7 @@ a{color:var(--link);text-underline-offset:3px}code{font:.88em var(--mono);backgr
 pre{background:var(--panel);padding:12px 14px;overflow-x:auto;font:13px/1.55 var(--mono)}pre code{background:none;padding:0;font:inherit}
 table{display:block;overflow-x:auto;border-collapse:collapse;font-size:15px}th,td{border-bottom:1px solid var(--rule);padding:7px 14px 7px 0;text-align:left;vertical-align:top}
 blockquote{border-left:1px solid var(--soft);padding-left:14px;color:var(--soft)}hr{border:0;border-top:1px solid var(--rule);margin:2em 0}
-img{height:auto;background:#fff}input{margin-right:6px}`;
+img{height:auto;background:#fff}.drawn{margin:0 0 1.4em}.drawn svg{display:block;margin:auto}input{margin-right:6px}`;
 async function showProse(box,f,e,text,mine){
   await Promise.all([script(CDN+'marked@12.0.2/marked.min.js'),script(CDN+'dompurify@3.5.0/dist/purify.min.js')]);if(!mine())return;
   text=text.replace(/^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/,(_,head)=>'```yaml\n'+head+'\n```\n');
@@ -564,7 +650,12 @@ async function showProse(box,f,e,text,mine){
     i.removeAttribute('src');
     if(type)content(f,to).then(c=>{if(mine())i.src=url(c,type)}).catch(()=>{});else i.replaceWith(i.alt?`[${i.alt}]`:'')}
   const host=document.createElement('div'),root=host.attachShadow({mode:'open'}),style=document.createElement('style'),body=document.createElement('div'),frame=document.createElement('div');
-  style.textContent=PROSE;body.className='text';body.append(clean);root.append(style,body);frame.className='md';frame.append(host);box.replaceChildren(frame)}
+  style.textContent=PROSE;body.className='text';body.append(clean);root.append(style,body);frame.className='md';frame.append(host);box.replaceChildren(frame);
+  for(const c of body.querySelectorAll('pre>code'))try{                                              // the texts in docs/hub hold their diagrams as data
+    if(!/^\{\s*"type":\s*"(flow|sequence|timing)"/.test(c.textContent))continue;
+    const spec=JSON.parse(c.textContent),e=await elk();if(!mine())return;if(HubDiagram.check(spec).length)continue;
+    const d=await HubDiagram.draw(spec,{width:body.clientWidth,least:1,elk:e}),to=document.createElement('div');if(!mine())return;
+    to.className='drawn';d.svg.setAttribute('aria-label','Diagram');to.append(d.svg);c.parentNode.replaceWith(to)}catch{}}          // then the data stays
 async function showPdf(box,c,mine){
   await script(CDN+'pdfjs-dist@3.11.174/build/pdf.min.js');if(!mine())return;
   pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';
@@ -587,7 +678,7 @@ function readStl(c){
 
 async function openFile(f,e,mine){
   const box=document.createElement('div'),info=document.createElement('span'),doing=document.createElement('div'),at=f.order.indexOf(e);
-  $('file').innerHTML=`<div class="steer"><a class="toall" href="#f-${esc(f.project)}" aria-label="Back to all files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></a><p>${esc(dir(e.p)||projectName(f.project))}</p>
+  $('file').innerHTML=`<div class="steer"><a class="toall" href="#f-${esc(f.project)}${onBranch(place().branch)}" aria-label="Back to all files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></a><p>${esc(dir(e.p)||projectName(f.project))}</p>
     <button id="before" aria-label="Previous file"${at?'':' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 15l7-7 7 7"/></svg></button>
     <button id="after" aria-label="Next file"${at<f.order.length-1?'':' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 9l7 7 7-7"/></svg></button></div><h2>${esc(base(e.p))}</h2>`;
   doing.className='doing';doing.append(info);$('file').append(doing,box);
@@ -626,27 +717,35 @@ async function showFiles(){
   const p=place(),me=++turn,mine=()=>turn===me,wide=matchMedia('(min-width:860px)').matches,first=drawn.project!==p.project;
   $('files').classList.toggle('open',!!p.file);
   if(first){closeFile();$('find').value='';$('tree').replaceChildren();$('about').textContent='';folder=null;drawn={project:p.project};treeAt=0}
-  const rec=folders.get(p.project);
-  $('find').hidden=!rec;
+  const all=folders.get(p.project)||[],rec=copyOf(p),label=b=>b||'No branch';
+  $('find').hidden=!rec;$('branch').parentElement.hidden=all.length<2;
   if(!rec){$('files').classList.remove('open');if(got.folders)say($('tree'),'There is no copy of this folder yet. Claude makes one when it finishes work in this project, or when you ask for it.');return}
-  $('about').innerHTML=`${rec.branch?`Branch ${esc(rec.branch)}, copied`:'Copied'} <time data-t="${+rec.copiedAt||0}"></time>.${+rec.changed?` ${+rec.changed} ${+rec.changed===1?'file was':'files were'} not committed yet.`:''}${/^[\w.-]+\/[\w.-]+$/.test(rec.repo||'')?` <a href="https://github.com/${esc(rec.repo)}">Open on GitHub</a>`:''}`;ticks();
+  const names=[...all].sort((a,b)=>/^(main|master)$/.test(b.branch)-/^(main|master)$/.test(a.branch)).map(c=>`<option value="${esc(c.branch)}">${esc(label(c.branch))}</option>`).join('');
+  if($('branch').dataset.of!==names){$('branch').innerHTML=names;$('branch').dataset.of=names}                // an open menu stays as it is
+  $('branch').value=rec.branch;drawn.branch=rec.branch;
+  const lost=p.branch!=null&&p.branch!==rec.branch?`Branch ${esc(label(p.branch))} has no copy here any more, so this is ${esc(label(rec.branch))}. `:'';
+  $('about').innerHTML=`${lost}${all.length>1?`Last change <time data-t="${+rec.changedAt||+rec.copiedAt||0}"></time>, copied`:rec.branch?`Branch ${esc(rec.branch)}, copied`:'Copied'} <time data-t="${+rec.copiedAt||0}"></time>.${+rec.changed?` ${+rec.changed} ${+rec.changed===1?'file was':'files were'} not committed yet.`:''}${/^[\w.-]+\/[\w.-]+$/.test(rec.repo||'')?` <a href="https://github.com/${esc(rec.repo)}">Open on GitHub</a>`:''}`;ticks();
   try{
-    if(folder?.rec.index!==rec.index){if(!folder)say($('tree'),'Loading the folder.');const f=await getFolder(p.project);if(!mine())return;folder=f;opened[p.project]??=new Set();drawn.tree=null}
+    if(folder?.rec.index!==rec.index){if(!folder)say($('tree'),'Loading the folder.');const f=await getFolder(p.project,rec);if(!mine())return;folder=f;opened[p.project]??=new Set();drawn.tree=null}
     const e=p.file?folder.ids.get(p.file):wide?folder.root.files.find(x=>/^readme\.(md|txt)$/i.test(x.p)):null;
     if(p.file&&e){const set=opened[p.project];let q='';for(const part of e.p.split('/').slice(0,-1)){q+=part+'/';if(!set.has(q)){set.add(q);drawn.tree=null}}}
     if(!drawn.tree){drawTree();drawn.tree=true}else markTree();
-    const was=drawn.file,now=e?e.p+' '+(e.k||e.x):p.file?'gone':'';
+    const was=drawn.file,now=e?[e.p,e.k||e.x,link(e)].join(' '):p.file?'gone '+rec.branch:'';
     drawn.entry=e;
     if(was!==now){
       closeFile();drawn.file=now;const no=shownNo;
       const top=$('files').getBoundingClientRect().top+scrollY;
       if(p.file&&!wide){if(!was)treeAt=scrollY;scrollTo(0,top)}else if(wide&&scrollY>top)scrollTo(0,top);
       if(e)openFile(folder,e,()=>shownNo===no);
-      else if(p.file)say($('file'),'This file is not in the newest copy of the folder.');
+      else if(p.file)say($('file'),all.length>1?`This file is not on branch ${label(rec.branch)}.`:'This file is not in the newest copy of the folder.');
       else say($('file'),wide?'Choose a file on the left.':'');
       if(!p.file&&!wide)scrollTo(0,treeAt)}
     if(wide)$('tree').querySelector('[aria-current]')?.scrollIntoView({block:'nearest'})}
   catch(err){if(mine())say($('tree'),err.message||'The folder could not be loaded')}}
+$('branch').onchange=e=>{                                                     // the open file stays open, as it is on the other branch
+  const p=place(),to=e.target.value,here='#'+(p.file?`v-${p.file}-${p.project}`:'f-'+p.project);
+  try{history.replaceState(null,'',here+onBranch(drawn.branch))}catch{}                       // so that Back finds the branch before
+  picked.set(p.project,to);location.hash=here+onBranch(to)};
 function closeFile(){shownNo++;drawn.file=null;stopStage();urls.splice(0).forEach(u=>URL.revokeObjectURL(u));$('file').replaceChildren()}
 function leaveFiles(){turn++;if(drawn.file!=null)closeFile()}
 
@@ -740,7 +839,7 @@ addEventListener('keydown',e=>{if(!$('view').open){
 function route(){
   const h=location.hash;
   if(/^#[rt]-/.test(h)){if((h[1]==='t'?got.twins:got.tasks&&got.results)&&!(slides[at]&&address(slides[at])===h))open(h);return}
-  back=h||'#all';shut();render();place().files?showFiles():leaveFiles()}
+  back=h||'#all';shut();render();place().files?showFiles():leaveFiles();showPart()}
 addEventListener('hashchange',route);
 $('older').onclick=()=>{shown=shown===RECENT?1e9:RECENT;render()};
 setInterval(()=>{if(!$('view').open)render()},60e3);
@@ -756,9 +855,14 @@ async function start(){
     if(!s.metadata.fromCache){clearTimeout(late);if(stale){stale=false;foot()}}
     render();if(first&&/^#[rt]-/.test(location.hash))route()},fail);
   db.collection('folders').limit(200).onSnapshot(s=>{                            // only the owner may read these: for anyone else there are no files
-    folders=new Map(list(s).map(f=>[f.id,f]));got.folders=true;render();if(place().files)showFiles()},()=>{got.folders=true;if(place().files)showFiles()});
+    folders=new Map();
+    for(const c of list(s).map(c=>({...c,project:c.project||c.id,branch:String(c.branch||'')})).sort((a,b)=>b.copiedAt-a.copiedAt)){
+      const of=folders.get(c.project)||[];folders.set(c.project,of);if(!of.some(x=>x.branch===c.branch))of.push(c)}
+    for(const of of folders.values())of.sort((a,b)=>(b.changedAt||b.copiedAt)-(a.changedAt||a.copiedAt));   // the first is shown unless you choose
+    got.folders=true;render();if(place().files)showFiles()},()=>{got.folders=true;if(place().files)showFiles()});
   on('projects',db.collection('projects').limit(200),v=>projects=new Map(v.map(p=>[p.id,p])));
   on('roadmaps',db.collection('roadmaps').limit(200),v=>roads=new Map(v.map(r=>[r.id,r])));
+  on('architectures',db.collection('architectures').limit(200),v=>archs=new Map(v.map(a=>[a.id,a])));
   on('twins',db.collection('twins').limit(200),v=>twins=v);
   on('tasks',db.collection('tasks').orderBy('updatedAt','desc').limit(100),v=>tasks=v);
   on('results',db.collection('results').orderBy('createdAt','desc').limit(500),v=>results=v);
